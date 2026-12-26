@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Автокаталог — Справочник марок, моделей и модификаций</title>
+  <meta name="description" content="Справочник автомобилей и модификаций: марки, модели, поколения, технические характеристики, коды двигателей и сравнение." />
+  <link rel="icon" href="./favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <meta name="theme-color" content="#ffffff" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./config.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .logo-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col overflow-x-hidden">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+      <button id="btn-home" type="button" class="flex items-center gap-2.5 text-left shrink-0 group">
+        <img src="./logo.png" alt="Автокаталог" class="w-9 h-9 rounded-lg border border-slate-200 bg-white object-contain p-0.5 shrink-0" />
+        <div>
+          <div class="font-bold text-sm sm:text-base leading-tight tracking-tight text-slate-900">Автокаталог</div>
+          <div id="header-subtitle" class="text-[11px] text-slate-500 hidden sm:block">Подключение к базе...</div>
+        </div>
+      </button>
+
+      <nav class="flex items-center gap-1 overflow-x-auto" aria-label="Основная навигация">
+        <button data-nav="brands" type="button" class="nav-tab px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap bg-slate-900 text-white">Марки</button>
+        <button data-nav="catalog" type="button" class="nav-tab px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap text-slate-600 hover:bg-slate-100">Поиск по базе</button>
+        <button data-nav="compare" type="button" class="nav-tab px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap text-slate-600 hover:bg-slate-100 flex items-center gap-1.5">
+          <span>Сравнение</span>
+          <span id="nav-compare-badge" class="hidden px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-blue-600 text-white">0</span>
+        </button>
+        <button data-nav="favorites" type="button" class="nav-tab px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap text-slate-600 hover:bg-slate-100 flex items-center gap-1.5">
+          <span class="hidden sm:inline">Избранное</span>
+          <span class="sm:hidden">★</span>
+          <span id="nav-fav-badge" class="hidden px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-500 text-white">0</span>
+        </button>
+      </nav>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-open-import" type="button" class="hidden px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition-colors">
+          Импорт базы
+        </button>
+        <button id="btn-open-add" type="button" class="hidden px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors">
+          + Добавить
+        </button>
+        <button id="btn-team-auth" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-medium transition-colors">
+          Команда
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main id="app-main" class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-4 sm:py-6 pb-24">
+
+    <!-- Empty DB Banner (shown before seed_data.json is imported) -->
+    <div id="empty-db-banner" class="hidden mb-5 bg-amber-50 border border-amber-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="text-sm text-amber-900">
+        <strong>База данных пока пуста.</strong> Выполните <code>01_schema_and_rls.sql</code> в Supabase, войдите через кнопку <strong>«Команда»</strong> и загрузите файл <code>seed_data.json</code> через <strong>«Импорт базы»</strong>.
+      </div>
+      <button id="btn-banner-login" type="button" class="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold">Войти для импорта</button>
+    </div>
+
+    <!-- VIEW 1: BRANDS -->
+    <section id="view-brands" class="space-y-4">
+      <div id="brands-stats-strip" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+        <div class="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5">
+          <div class="text-[11px] uppercase tracking-wider text-slate-500 font-medium">Марок</div>
+          <div id="stat-marks" class="text-xl font-extrabold text-slate-900">—</div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5">
+          <div class="text-[11px] uppercase tracking-wider text-slate-500 font-medium">Моделей</div>
+          <div id="stat-models" class="text-xl font-extrabold text-slate-900">—</div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 col-span-2 sm:col-span-1">
+          <div class="text-[11px] uppercase tracking-wider text-slate-500 font-medium">Модификаций</div>
+          <div id="stat-mods" class="text-xl font-extrabold text-blue-600">—</div>
+        </div>
+      </div>
+
+      <div id="hierarchy-breadcrumbs" class="hidden flex flex-wrap items-center gap-1.5 text-sm bg-white border border-slate-200 rounded-xl px-3.5 py-2.5"></div>
+
+      <div id="brands-toolbar" class="bg-white border border-slate-200 rounded-xl p-3 sm:p-4 space-y-3">
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <div class="relative flex-1">
+            <input id="brand-search" type="text" placeholder="Поиск марки (BMW, Audi, БМВ, Германия...)" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <button id="btn-jump-catalog" type="button" class="px-3.5 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs sm:text-sm font-medium text-slate-700 whitespace-nowrap">
+            Искать по всем модификациям →
+          </button>
+        </div>
+        <div id="brand-country-pills" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <div id="brands-content" class="min-h-[200px]"></div>
+    </section>
+
+    <!-- VIEW 2: CATALOG SEARCH -->
+    <section id="view-catalog" class="hidden space-y-4">
+      <div class="bg-white border border-slate-200 rounded-xl p-3 sm:p-4 space-y-3">
+        <div class="flex flex-col sm:flex-row gap-2">
+          <div class="relative flex-1">
+            <input id="cat-search" type="text" placeholder="Поиск по базе: марка, модель, поколение, код ДВС (N57, C30A), ID..." class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-toggle-filters" type="button" class="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs sm:text-sm font-medium text-slate-700">Фильтры</button>
+            <button id="btn-reset-filters" type="button" class="px-3 py-2 rounded-lg border border-slate-200 hover:bg-red-50 hover:text-red-700 text-xs sm:text-sm font-medium text-slate-600">Сбросить</button>
+          </div>
+        </div>
+
+        <div id="filters-panel" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 pt-2 border-t border-slate-100">
+          <div>
+            <label for="f-mark" class="block text-[11px] font-medium text-slate-500 mb-1">Марка</label>
+            <select id="f-mark" class="w-full text-xs sm:text-sm border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white"></select>
+          </div>
+          <div>
+            <label for="f-model" class="block text-[11px] font-medium text-slate-500 mb-1">Модель</label>
+            <select id="f-model" disabled class="w-full text-xs sm:text-sm border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white"><option value="">Сначала марку</option></select>
+          </div>
+          <div>
+            <label for="f-body" class="block text-[11px] font-medium text-slate-500 mb-1">Кузов</label>
+            <select id="f-body" class="w-full text-xs sm:text-sm border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white"></select>
+          </div>
+          <div>
+            <label for="f-fuel" class="block text-[11px] font-medium text-slate-500 mb-1">Двигатель</label>
+            <select id="f-fuel" class="w-full text-xs sm:text-sm border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white">
+              <option value="">Любой</option>
+              <option value="Бензиновый">Бензиновый</option>
+              <option value="Дизельный">Дизельный</option>
+              <option value="Гибридный">Гибридный</option>
+              <option value="Электро">Электро</option>
+              <option value="ГБО">ГБО</option>
+            </select>
+          </div>
+          <div>
+            <label for="f-trans" class="block text-[11px] font-medium text-slate-500 mb-1">КПП</label>
+            <select id="f-trans" class="w-full text-xs sm:text-sm border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white">
+              <option value="">Любая</option>
+              <option value="Автомат">Автомат</option>
+              <option value="Механика">Механика</option>
+              <option value="Робот">Робот</option>
+              <option value="Вариатор">Вариатор</option>
+            </select>
+          </div>
+          <div>
+            <label for="f-drive" class="block text-[11px] font-medium text-slate-500 mb-1">Привод</label>
+            <select id="f-drive" class="w-full text-xs sm:text-sm border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white">
+              <option value="">Любой</option>
+              <option value="Полный">Полный</option>
+              <option value="Передний">Передний</option>
+              <option value="Задний">Задний</option>
+            </select>
+          </div>
+          <div>
+            <label for="f-feeding" class="block text-[11px] font-medium text-slate-500 mb-1">Наддув</label>
+            <select id="f-feeding" class="w-full text-xs sm:text-sm border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white">
+              <option value="">Любой</option>
+              <option value="Турбонаддув">Турбонаддув</option>
+              <option value="нет">Атмосферный</option>
+              <option value="Компрессор">Компрессор</option>
+            </select>
+          </div>
+          <div>
+            <label for="f-class" class="block text-[11px] font-medium text-slate-500 mb-1">Класс</label>
+            <select id="f-class" class="w-full text-xs sm:text-sm border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white">
+              <option value="">Любой</option>
+              <option value="A">A</option><option value="B">B</option><option value="C">C</option>
+              <option value="D">D</option><option value="E">E</option><option value="F">F</option>
+              <option value="J">J</option><option value="M">M</option><option value="S">S</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">Годы выпуска</label>
+            <div class="flex gap-1">
+              <input id="f-year-from" type="number" placeholder="От" class="w-1/2 text-xs sm:text-sm border border-slate-200 rounded-lg px-2 py-1.5" />
+              <input id="f-year-to" type="number" placeholder="До" class="w-1/2 text-xs sm:text-sm border border-slate-200 rounded-lg px-2 py-1.5" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">Мощность (л.с.)</label>
+            <div class="flex gap-1">
+              <input id="f-hp-from" type="number" placeholder="От" class="w-1/2 text-xs sm:text-sm border border-slate-200 rounded-lg px-2 py-1.5" />
+              <input id="f-hp-to" type="number" placeholder="До" class="w-1/2 text-xs sm:text-sm border border-slate-200 rounded-lg px-2 py-1.5" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="text-sm text-slate-600">Найдено: <span id="cat-count" class="font-bold text-slate-900">—</span></div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="cat-sort" class="text-xs sm:text-sm border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white text-slate-700">
+            <option value="mark_name.asc">По марке и модели</option>
+            <option value="power_hp.desc">Мощность: по убыванию</option>
+            <option value="power_hp.asc">Мощность: по возрастанию</option>
+            <option value="acceleration.asc">Разгон 0–100: самые быстрые</option>
+            <option value="year_from.desc">Год: сначала новые</option>
+            <option value="displacement_cc.desc">Объём: по убыванию</option>
+          </select>
+          <div class="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+            <button id="btn-mode-cards" type="button" class="px-2.5 py-1 rounded-md text-xs font-medium bg-slate-900 text-white">Карточки</button>
+            <button id="btn-mode-table" type="button" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-600">Таблица</button>
+          </div>
+          <button id="btn-export-csv" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">CSV</button>
+        </div>
+      </div>
+
+      <div id="cat-results" class="min-h-[200px]"></div>
+      <div id="cat-pagination" class="flex flex-wrap items-center justify-between gap-2 pt-2"></div>
+    </section>
+
+    <!-- VIEW 3: COMPARE -->
+    <section id="view-compare" class="hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Сравнение модификаций</h2>
+          <p class="text-xs text-slate-500">До 4 модификаций одновременно</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <label class="inline-flex items-center gap-1.5 text-xs sm:text-sm text-slate-700 cursor-pointer">
+            <input id="compare-only-diff" type="checkbox" class="rounded border-slate-300 text-blue-600" />
+            <span>Только различия</span>
+          </label>
+          <button id="btn-compare-clear" type="button" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-red-50 hover:text-red-700 text-xs font-medium text-slate-600">Очистить</button>
+        </div>
+      </div>
+      <div id="compare-content"></div>
+    </section>
+
+    <!-- VIEW 4: FAVORITES -->
+    <section id="view-favorites" class="hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Избранные модификации</h2>
+          <p class="text-xs text-slate-500">Сохраняются локально в браузере</p>
+        </div>
+        <button id="btn-fav-clear" type="button" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-red-50 hover:text-red-700 text-xs font-medium text-slate-600">Очистить всё</button>
+      </div>
+      <div id="favorites-content"></div>
+    </section>
+  </main>
+
+  <!-- Detail Modal -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div id="detail-header" class="px-4 sm:px-6 py-4 border-b border-slate-200 flex items-start justify-between gap-3 bg-slate-50"></div>
+      <div class="px-4 sm:px-6 border-b border-slate-200 flex items-center gap-4 bg-white">
+        <button data-dtab="specs" type="button" class="dtab py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-blue-600 text-blue-600">Характеристики</button>
+        <button data-dtab="options" type="button" class="dtab py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 flex items-center gap-1.5">
+          <span>Опции</span>
+          <span id="detail-opts-count" class="px-1.5 py-0.5 text-[10px] rounded-full bg-slate-100 text-slate-600">0</span>
+        </button>
+      </div>
+      <div id="detail-body" class="flex-1 overflow-y-auto custom-scroll p-4 sm:p-6"></div>
+      <div id="detail-footer" class="px-4 sm:px-6 py-3 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2"></div>
+    </div>
+  </div>
+
+  <!-- Team Auth Modal -->
+  <div id="auth-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-base text-slate-900">Вход для команды</h3>
+        <button id="btn-close-auth" type="button" class="text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+      <div id="auth-logged-in" class="hidden space-y-3">
+        <p class="text-xs text-slate-600">Вы вошли как <strong id="auth-user-email" class="text-slate-900"></strong>. Вам доступно добавление, удаление и импорт базы.</p>
+        <button id="btn-logout" type="button" class="w-full py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold">Выйти</button>
+      </div>
+      <form id="auth-form" class="space-y-3">
+        <div>
+          <label for="auth-email" class="block text-xs font-medium text-slate-700 mb-1">Email</label>
+          <input id="auth-email" type="email" required class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2" />
+        </div>
+        <div>
+          <label for="auth-pass" class="block text-xs font-medium text-slate-700 mb-1">Пароль</label>
+          <input id="auth-pass" type="password" required class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2" />
+        </div>
+        <div id="auth-error" class="hidden text-xs text-red-600"></div>
+        <button type="submit" class="w-full py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">Войти</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Import Seed Data Modal (Team Only) -->
+  <div id="import-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-base text-slate-900">Импорт базы в Supabase</h3>
+        <button id="btn-close-import" type="button" class="text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+      <p class="text-xs text-slate-600">Выберите файл <code>seed_data.json</code> из архива — все справочники, марки, модели, поколения и модификации загрузятся в облачную базу автоматически.</p>
+      <input id="import-file" type="file" accept=".json" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 file:font-semibold hover:file:bg-blue-100" />
+      <div id="import-progress-wrap" class="hidden space-y-2">
+        <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+          <div id="import-bar" class="bg-blue-600 h-2.5 transition-all" style="width:0%"></div>
+        </div>
+        <div id="import-status" class="text-xs font-medium text-slate-700">Подготовка...</div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="btn-start-import" type="button" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Загрузить в Supabase</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Modification Modal (Team Only) -->
+  <div id="add-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="font-bold text-base text-slate-900">Добавить модификацию в базу</h3>
+        <button id="btn-close-add" type="button" class="text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+      <form id="add-form" class="flex-1 overflow-y-auto custom-scroll p-5 space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Марка *</label>
+            <select id="add-mark" required class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Модель *</label>
+            <input id="add-model" type="text" required placeholder="Например: M3" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Поколение</label>
+            <input id="add-gen" type="text" placeholder="Например: G80" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Кузов *</label>
+            <select id="add-body" required class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white"></select>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-medium text-slate-700 mb-1">Название модификации *</label>
+            <input id="add-name" type="text" required placeholder="3.0 AT (510 л.с.) 4WD" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2" />
+          </div>
+          <div><label class="block text-xs font-medium text-slate-700 mb-1">Год от</label><input id="add-yfrom" type="number" value="2024" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2" /></div>
+          <div><label class="block text-xs font-medium text-slate-700 mb-1">Год до</label><input id="add-yto" type="number" value="2026" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2" /></div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Топливо</label>
+            <select id="add-fuel" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white">
+              <option>Бензиновый</option><option>Дизельный</option><option>Гибридный</option><option>Электро</option><option>ГБО</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">КПП</label>
+            <select id="add-trans" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white">
+              <option>Автомат</option><option>Механика</option><option>Робот</option><option>Вариатор</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Привод</label>
+            <select id="add-drive" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white">
+              <option>Полный</option><option>Задний</option><option>Передний</option>
+            </select>
+          </div>
+          <div><label class="block text-xs font-medium text-slate-700 mb-1">Код ДВС</label><input id="add-eng" type="text" placeholder="S58B30T0" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2" /></div>
+          <div><label class="block text-xs font-medium text-slate-700 mb-1">Мощность (л.с.)</label><input id="add-hp" type="number" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2" /></div>
+          <div><label class="block text-xs font-medium text-slate-700 mb-1">Объём (см³)</label><input id="add-cc" type="number" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2" /></div>
+          <div><label class="block text-xs font-medium text-slate-700 mb-1">0–100 (с)</label><input id="add-acc" type="text" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2" /></div>
+          <div><label class="block text-xs font-medium text-slate-700 mb-1">Макс. скорость (км/ч)</label><input id="add-spd" type="number" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2" /></div>
+        </div>
+        <div class="pt-3 border-t border-slate-200 flex justify-end gap-2">
+          <button id="btn-cancel-add" type="button" class="px-4 py-2 rounded-lg border border-slate-200 text-sm text-slate-700">Отмена</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">Сохранить в БД</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed top-16 right-4 z-50 bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg"></div>
+
+  <script>
+  (function() {
+    'use strict';
+
+    const cfg = window.APP_CONFIG;
+    const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY);
+    const LIST_COLS = 'id,mark_id,mark_name,model_id,model_name,generation_id,gen_name,configuration_id,name,body_type,body_name,year_from,year_to,fuel,transmission,drive,feeding,auto_class,engine_code,power_hp,displacement_cc,acceleration,max_speed,consumption_mixed';
+
+    const state = {
+      user: null,
+      marks: [],
+      markById: new Map(),
+      bodyDic: {},
+      specDic: [],
+      specDicById: new Map(),
+      optDic: {},
+      nav: 'brands',
+      brandSearch: '',
+      brandCountry: 'ALL',
+      brandOnlyPopular: false,
+      hierMark: null,
+      hierModel: null,
+      hierGen: null,
+      hierConfId: null,
+      catItems: [],
+      catTotal: 0,
+      page: 1,
+      perPage: 24,
+      viewMode: 'cards',
+      compareIds: [],
+      compareOnlyDiff: false,
+      favIds: new Set(),
+      detailMod: null,
+      detailTab: 'specs'
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => (s === null || s === undefined) ? '' : String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const fmtNum = (n) => (n === null || n === undefined || n === '') ? '—' : Number(n).toLocaleString('ru-RU');
+    const hpToKw = (hp) => Math.round(hp * 0.735499);
+    const hpToBhp = (hp) => Math.round(hp * 0.98632);
+    const yearsLabel = (yf, yt) => (!yf && !yt) ? '—' : (yf && !yt ? yf + '–н.в.' : (yf === yt ? String(yf) : yf + '–' + yt));
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    function loadFavs() {
+      try {
+        const arr = JSON.parse(localStorage.getItem('autocat_pub_favs') || '[]');
+        if (Array.isArray(arr)) state.favIds = new Set(arr);
+      } catch (e) {}
+    }
+    function saveFavs() {
+      try { localStorage.setItem('autocat_pub_favs', JSON.stringify(Array.from(state.favIds))); } catch (e) {}
+    }
+
+    function renderLogo(markId, markName, sizeClass) {
+      const slug = String(markId || '').toLowerCase().replace(/_/g, '-');
+      const url1 = cfg.LOGOS_BASE_URL + '/' + encodeURIComponent(slug) + '.png';
+      const url2 = cfg.LOGOS_BASE_URL + '/' + encodeURIComponent(markId) + '.png';
+      const initials = (markName || markId || '?').slice(0, 2).toUpperCase();
+      const onErr = "if(!this.dataset.fb){this.dataset.fb='1';this.src='" + url2 + "';}else{this.style.display='none';this.nextElementSibling.style.display='flex';}";
+      return '<div class="logo-box ' + sizeClass + ' rounded-lg bg-white border border-slate-100 flex items-center justify-center p-1 shrink-0 overflow-hidden relative">' +
+        '<img src="' + url1 + '" alt="' + esc(markName) + '" loading="lazy" onerror="' + onErr + '" />' +
+        '<span style="display:none" class="w-full h-full rounded bg-slate-900 text-white font-bold text-xs items-center justify-center">' + esc(initials) + '</span>' +
+      '</div>';
+    }
+
+    function fuelBadge(fuel) {
+      if (!fuel) return 'bg-slate-100 text-slate-600';
+      if (fuel === 'Электро') return 'bg-emerald-100 text-emerald-800';
+      if (fuel === 'Гибридный') return 'bg-teal-100 text-teal-800';
+      if (fuel === 'Дизельный') return 'bg-amber-100 text-amber-800';
+      return 'bg-blue-50 text-blue-700';
+    }
+
+    // ==================== AUTH ====================
+    function updateAuthUI() {
+      const logged = !!state.user;
+      $('btn-open-add').classList.toggle('hidden', !logged);
+      $('btn-open-import').classList.toggle('hidden', !logged);
+      $('btn-team-auth').textContent = logged ? 'Команда ✓' : 'Команда';
+      $('btn-team-auth').className = logged
+        ? 'px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50 text-blue-700 text-xs font-semibold'
+        : 'px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-medium';
+      $('auth-logged-in').classList.toggle('hidden', !logged);
+      $('auth-form').classList.toggle('hidden', logged);
+      if (logged) $('auth-user-email').textContent = state.user.email || '';
+    }
+
+    // ==================== INITIAL DATA LOAD ====================
+    async function loadDictionaries() {
+      const [marksRes, bodyRes, specDicRes, optDicRes] = await Promise.all([
+        sb.from('marks').select('*').order('name'),
+        sb.from('body_types_dic').select('*').order('name'),
+        sb.from('specifications_dic').select('*').order('sort_order'),
+        sb.from('options_dic').select('*')
+      ]);
+
+      state.marks = marksRes.data || [];
+      state.markById.clear();
+      state.marks.forEach((m) => state.markById.set(m.id, m));
+
+      state.bodyDic = {};
+      (bodyRes.data || []).forEach((b) => { state.bodyDic[b.body_type] = b.name; });
+
+      state.specDic = specDicRes.data || [];
+      state.specDicById.clear();
+      state.specDic.forEach((s) => state.specDicById.set(s.id, s));
+
+      state.optDic = {};
+      (optDicRes.data || []).forEach((o) => { state.optDic[o.option_code] = o; });
+
+      const totalModels = state.marks.reduce((acc, m) => acc + (m.models_count || 0), 0);
+      const totalMods = state.marks.reduce((acc, m) => acc + (m.mods_count || 0), 0);
+      $('stat-marks').textContent = fmtNum(state.marks.length);
+      $('stat-models').textContent = fmtNum(totalModels);
+      $('stat-mods').textContent = fmtNum(totalMods);
+      $('header-subtitle').textContent = state.marks.length + ' марок · ' + fmtNum(totalMods) + ' модификаций';
+      $('empty-db-banner').classList.toggle('hidden', state.marks.length > 0);
+
+      // Fill mark & body selects
+      const markOpts = '<option value="">Все марки</option>' + state.marks.map((m) => '<option value="' + esc(m.id) + '">' + esc(m.name) + ' (' + (m.mods_count || 0) + ')</option>').join('');
+      $('f-mark').innerHTML = markOpts;
+      $('add-mark').innerHTML = '<option value="">Выберите марку</option>' + state.marks.map((m) => '<option value="' + esc(m.id) + '">' + esc(m.name) + '</option>').join('');
+
+      const bodyOpts = Object.entries(state.bodyDic).map(([k, v]) => '<option value="' + esc(k) + '">' + esc(v) + '</option>').join('');
+      $('f-body').innerHTML = '<option value="">Все кузова</option>' + bodyOpts;
+      $('add-body').innerHTML = '<option value="">Выберите кузов</option>' + bodyOpts;
+    }
+
+    // ==================== NAVIGATION ====================
+    function setNav(tab) {
+      state.nav = tab;
+      ['brands', 'catalog', 'compare', 'favorites'].forEach((v) => $('view-' + v).classList.toggle('hidden', v !== tab));
+      document.querySelectorAll('.nav-tab').forEach((btn) => {
+        const active = btn.dataset.nav === tab;
+        btn.classList.toggle('bg-slate-900', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('text-slate-600', !active);
+      });
+      if (tab === 'brands') renderBrandsView();
+      if (tab === 'catalog') fetchCatalogPage();
+      if (tab === 'compare') renderCompareView();
+      if (tab === 'favorites') renderFavoritesView();
+    }
+
+    function updateBadges() {
+      const cb = $('nav-compare-badge');
+      cb.textContent = state.compareIds.length;
+      cb.classList.toggle('hidden', state.compareIds.length === 0);
+      const fb = $('nav-fav-badge');
+      fb.textContent = state.favIds.size;
+      fb.classList.toggle('hidden', state.favIds.size === 0);
+    }
+
+    // ==================== BRANDS & HIERARCHY ====================
+    async function renderBrandsView() {
+      const atRoot = !state.hierMark;
+      $('brands-toolbar').classList.toggle('hidden', !atRoot);
+      $('brands-stats-strip').classList.toggle('hidden', !atRoot);
+      $('hierarchy-breadcrumbs').classList.toggle('hidden', atRoot);
+
+      if (atRoot) {
+        const counts = {};
+        state.marks.forEach((m) => { const c = m.country || 'Другая'; counts[c] = (counts[c] || 0) + 1; });
+        const countries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+        const pills = [{ k: 'ALL', l: 'Все (' + state.marks.length + ')' }, { k: 'POPULAR', l: '★ Популярные' }, ...countries.slice(0, 8).map(([c, n]) => ({ k: c, l: c + ' (' + n + ')' }))];
+        $('brand-country-pills').innerHTML = pills.map((p) => {
+          const act = (p.k === 'POPULAR' && state.brandOnlyPopular) || (!state.brandOnlyPopular && state.brandCountry === p.k);
+          return '<button type="button" data-country="' + esc(p.k) + '" class="px-2.5 py-1 rounded-full text-xs font-medium ' + (act ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200') + '">' + esc(p.l) + '</button>';
+        }).join('');
+
+        const q = state.brandSearch.trim().toLowerCase();
+        const list = state.marks.filter((m) => {
+          if (state.brandOnlyPopular && !m.popular) return false;
+          if (!state.brandOnlyPopular && state.brandCountry !== 'ALL' && (m.country || 'Другая') !== state.brandCountry) return false;
+          if (q && !(m.name.toLowerCase().includes(q) || (m.cyrillic_name || '').toLowerCase().includes(q) || (m.country || '').toLowerCase().includes(q))) return false;
+          return true;
+        });
+
+        $('brands-content').innerHTML = list.length ? '<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">' +
+          list.map((m) =>
+            '<button type="button" data-open-mark="' + esc(m.id) + '" class="group text-left bg-white border border-slate-200 hover:border-blue-400 hover:shadow-md rounded-xl p-3.5 transition-all flex items-center gap-3">' +
+              renderLogo(m.id, m.name, 'w-12 h-12') +
+              '<div class="min-w-0 flex-1">' +
+                '<div class="font-bold text-sm text-slate-900 group-hover:text-blue-600 truncate">' + esc(m.name) + '</div>' +
+                '<div class="text-xs text-slate-500 truncate">' + esc(m.country || '') + ' · ' + yearsLabel(m.year_from, m.year_to) + '</div>' +
+                '<div class="mt-1 text-[11px] font-medium text-slate-600">' + (m.models_count || 0) + ' мод. · <span class="text-blue-600 font-semibold">' + fmtNum(m.mods_count || 0) + ' модиф.</span></div>' +
+              '</div>' +
+            '</button>'
+          ).join('') + '</div>'
+          : '<div class="bg-white border border-slate-200 rounded-xl p-10 text-center text-sm text-slate-500">Марки не найдены</div>';
+        return;
+      }
+
+      // Breadcrumbs
+      let bc = '<button type="button" data-bc="root" class="text-blue-600 hover:underline font-medium">Все марки</button>';
+      bc += '<span class="text-slate-400">/</span>' + (state.hierModel ? '<button type="button" data-bc="mark" class="text-blue-600 hover:underline font-medium">' + esc(state.hierMark.name) + '</button>' : '<span class="font-bold">' + esc(state.hierMark.name) + '</span>');
+      if (state.hierModel) {
+        bc += '<span class="text-slate-400">/</span>' + (state.hierGen ? '<button type="button" data-bc="model" class="text-blue-600 hover:underline font-medium">' + esc(state.hierModel.name) + '</button>' : '<span class="font-bold">' + esc(state.hierModel.name) + '</span>');
+      }
+      if (state.hierGen) {
+        bc += '<span class="text-slate-400">/</span><span class="font-bold">' + esc(state.hierGen.name) + '</span>';
+      }
+      $('hierarchy-breadcrumbs').innerHTML = bc;
+      $('brands-content').innerHTML = '<div class="py-12 text-center text-sm text-slate-400">Загрузка...</div>';
+
+      if (state.hierMark && !state.hierModel) {
+        const { data } = await sb.from('models').select('*').eq('mark_id', state.hierMark.id).order('mods_count', { ascending: false });
+        const models = data || [];
+        $('brands-content').innerHTML =
+          '<div class="bg-white border border-slate-200 rounded-xl p-4 mb-4 flex flex-wrap items-center justify-between gap-3">' +
+            '<div class="flex items-center gap-3">' + renderLogo(state.hierMark.id, state.hierMark.name, 'w-12 h-12') +
+              '<div><h2 class="text-lg font-extrabold">' + esc(state.hierMark.name) + '</h2><p class="text-xs text-slate-500">' + esc(state.hierMark.country || '') + ' · ' + models.length + ' моделей</p></div>' +
+            '</div>' +
+            '<button type="button" data-filter-mark="' + esc(state.hierMark.id) + '" class="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Все в поиске →</button>' +
+          '</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">' +
+            models.map((md) =>
+              '<button type="button" data-open-model="' + esc(md.id) + '" data-model-name="' + esc(md.name) + '" class="group text-left bg-white border border-slate-200 hover:border-blue-400 hover:shadow-md rounded-xl p-3.5">' +
+                '<div class="flex items-center justify-between"><span class="font-bold text-sm group-hover:text-blue-600">' + esc(md.name) + '</span>' + (md.auto_class ? '<span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-100">' + esc(md.auto_class) + '</span>' : '') + '</div>' +
+                '<div class="text-xs text-slate-500 mt-1">' + yearsLabel(md.year_from, md.year_to) + '</div>' +
+                '<div class="mt-2 text-[11px] text-blue-600 font-semibold">' + fmtNum(md.mods_count || 0) + ' модификаций</div>' +
+              '</button>'
+            ).join('') +
+          '</div>';
+      } else if (state.hierModel && !state.hierGen) {
+        const [{ data: gens }, { data: confs }] = await Promise.all([
+          sb.from('generations').select('*').eq('model_id', state.hierModel.id).order('year_from', { ascending: false }),
+          sb.from('configurations').select('*').eq('model_id', state.hierModel.id)
+        ]);
+        const confByGen = {};
+        (confs || []).forEach((c) => { (confByGen[c.generation_id] = confByGen[c.generation_id] || []).push(c); });
+        $('brands-content').innerHTML = '<div class="space-y-3">' + (gens || []).map((g) =>
+          '<div class="bg-white border border-slate-200 rounded-xl p-4">' +
+            '<div class="flex items-center justify-between mb-3">' +
+              '<div><span class="font-bold text-base">' + esc(g.name) + '</span><span class="ml-2 text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">' + yearsLabel(g.year_from, g.year_to) + '</span></div>' +
+              '<button type="button" data-open-gen="' + esc(g.id) + '" data-gen-name="' + esc(g.name) + '" class="text-xs font-semibold text-blue-600 hover:underline">Все (' + (g.mods_count || 0) + ') →</button>' +
+            '</div>' +
+            '<div class="flex flex-wrap gap-2">' + (confByGen[g.id] || []).map((c) =>
+              '<button type="button" data-open-conf="' + esc(c.id) + '" data-gen-id="' + esc(g.id) + '" data-gen-name="' + esc(g.name) + '" class="px-3 py-2 rounded-lg border border-slate-200 hover:border-blue-400 text-left">' +
+                '<div class="text-xs font-semibold">' + esc(state.bodyDic[c.body_type] || c.name) + '</div>' +
+                '<div class="text-[11px] text-slate-500">' + (c.mods_count || 0) + ' модиф.</div>' +
+              '</button>'
+            ).join('') + '</div>' +
+          '</div>'
+        ).join('') + '</div>';
+      } else if (state.hierGen) {
+        let q = sb.from('modifications').select(LIST_COLS).eq('generation_id', state.hierGen.id).order('power_hp', { ascending: false });
+        if (state.hierConfId) q = q.eq('configuration_id', state.hierConfId);
+        const { data } = await q.limit(200);
+        $('brands-content').innerHTML = renderCardsGrid(data || []);
+      }
+    }
+
+    // ==================== CATALOG SERVER-SIDE SEARCH ====================
+    async function fetchCatalogPage() {
+      $('cat-results').innerHTML = '<div class="py-12 text-center text-sm text-slate-400">Поиск в базе...</div>';
+      let query = sb.from('modifications').select(LIST_COLS, { count: 'exact' });
+
+      const qText = $('cat-search').value.trim();
+      if (qText) {
+        qText.split(/\s+/).filter(Boolean).forEach((term) => {
+          query = query.ilike('search_text', '%' + term + '%');
+        });
+      }
+      if ($('f-mark').value) query = query.eq('mark_id', $('f-mark').value);
+      if ($('f-model').value) query = query.eq('model_id', $('f-model').value);
+      if ($('f-body').value) query = query.eq('body_type', $('f-body').value);
+      if ($('f-fuel').value) query = query.eq('fuel', $('f-fuel').value);
+      if ($('f-trans').value) query = query.eq('transmission', $('f-trans').value);
+      if ($('f-drive').value) query = query.eq('drive', $('f-drive').value);
+      if ($('f-feeding').value) query = query.eq('feeding', $('f-feeding').value);
+      if ($('f-class').value) query = query.eq('auto_class', $('f-class').value);
+      if ($('f-year-from').value) query = query.gte('year_to', parseInt($('f-year-from').value, 10));
+      if ($('f-year-to').value) query = query.lte('year_from', parseInt($('f-year-to').value, 10));
+      if ($('f-hp-from').value) query = query.gte('power_hp', parseFloat($('f-hp-from').value));
+      if ($('f-hp-to').value) query = query.lte('power_hp', parseFloat($('f-hp-to').value));
+
+      const [sortCol, sortDir] = $('cat-sort').value.split('.');
+      query = query.order(sortCol, { ascending: sortDir === 'asc', nullsFirst: false });
+
+      const from = (state.page - 1) * state.perPage;
+      const to = from + state.perPage - 1;
+      const { data, count, error } = await query.range(from, to);
+
+      if (error) {
+        $('cat-results').innerHTML = '<div class="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-700">Ошибка запроса: ' + esc(error.message) + '</div>';
+        return;
+      }
+
+      state.catItems = data || [];
+      state.catTotal = count || 0;
+      $('cat-count').textContent = fmtNum(state.catTotal);
+      $('cat-results').innerHTML = state.viewMode === 'cards' ? renderCardsGrid(state.catItems) : renderTable(state.catItems);
+
+      const totalPages = Math.max(1, Math.ceil(state.catTotal / state.perPage));
+      $('cat-pagination').innerHTML = state.catTotal > state.perPage
+        ? '<div class="text-xs text-slate-500">Страница ' + state.page + ' из ' + totalPages + '</div>' +
+          '<div class="flex gap-1.5">' +
+            '<button type="button" data-page="' + (state.page - 1) + '" ' + (state.page <= 1 ? 'disabled' : '') + ' class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium disabled:opacity-40">Назад</button>' +
+            '<button type="button" data-page="' + (state.page + 1) + '" ' + (state.page >= totalPages ? 'disabled' : '') + ' class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium disabled:opacity-40">Вперёд</button>' +
+          '</div>'
+        : '';
+    }
+
+    function renderCardsGrid(list) {
+      if (!list.length) return '<div class="bg-white border border-slate-200 rounded-xl p-10 text-center text-sm text-slate-500">Ничего не найдено</div>';
+      return '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">' + list.map((m) => {
+        const inCmp = state.compareIds.includes(m.id);
+        const isFav = state.favIds.has(m.id);
+        return '<div class="bg-white border border-slate-200 hover:border-blue-400 hover:shadow-md rounded-xl p-3.5 transition-all flex flex-col justify-between gap-3">' +
+          '<div class="cursor-pointer" data-open-mod="' + esc(m.id) + '">' +
+            '<div class="flex items-start gap-2.5">' + renderLogo(m.mark_id, m.mark_name, 'w-10 h-10') +
+              '<div class="min-w-0 flex-1">' +
+                '<div class="text-[11px] font-semibold text-slate-500 truncate">' + esc(m.mark_name + ' ' + m.model_name) + (m.gen_name ? ' · ' + esc(m.gen_name) : '') + '</div>' +
+                '<div class="font-bold text-sm text-slate-900 mt-0.5">' + esc(m.name) + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="mt-2.5 flex flex-wrap gap-1.5 text-[11px] font-medium">' +
+              (m.body_name ? '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700">' + esc(m.body_name) + '</span>' : '') +
+              '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600">' + yearsLabel(m.year_from, m.year_to) + '</span>' +
+              (m.fuel ? '<span class="px-2 py-0.5 rounded ' + fuelBadge(m.fuel) + '">' + esc(m.fuel) + '</span>' : '') +
+              (m.engine_code ? '<span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-mono">' + esc(m.engine_code) + '</span>' : '') +
+            '</div>' +
+            '<div class="mt-3 grid grid-cols-3 gap-1.5 text-center bg-slate-50 rounded-lg p-2">' +
+              '<div><div class="text-[10px] text-slate-400">Мощность</div><div class="text-xs font-bold">' + (m.power_hp ? m.power_hp + ' л.с.' : '—') + '</div></div>' +
+              '<div><div class="text-[10px] text-slate-400">0–100</div><div class="text-xs font-bold">' + (m.acceleration ? m.acceleration + ' с' : '—') + '</div></div>' +
+              '<div><div class="text-[10px] text-slate-400">КПП / Привод</div><div class="text-xs font-bold truncate">' + esc(m.drive || '—') + '</div><div class="text-[10px] text-slate-500 truncate">' + esc(m.transmission || '—') + '</div></div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="flex items-center justify-between pt-2 border-t border-slate-100">' +
+            '<button type="button" data-open-mod="' + esc(m.id) + '" class="text-xs font-semibold text-blue-600 hover:underline">Подробнее →</button>' +
+            '<div class="flex gap-1">' +
+              '<button type="button" data-toggle-cmp="' + esc(m.id) + '" class="px-2 py-1 rounded-lg text-xs border ' + (inCmp ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-200 text-slate-600') + '">⚖</button>' +
+              '<button type="button" data-toggle-fav="' + esc(m.id) + '" class="px-2 py-1 rounded-lg text-xs border ' + (isFav ? 'bg-amber-400 text-slate-900 border-amber-400' : 'border-slate-200 text-slate-500') + '">★</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      }).join('') + '</div>';
+    }
+
+    function renderTable(list) {
+      if (!list.length) return '<div class="bg-white border border-slate-200 rounded-xl p-10 text-center text-sm text-slate-500">Ничего не найдено</div>';
+      return '<div class="bg-white border border-slate-200 rounded-xl overflow-x-auto"><table class="w-full text-left text-xs">' +
+        '<thead class="bg-slate-50 border-b text-slate-500 uppercase text-[10px]"><tr><th class="p-2.5">Автомобиль</th><th class="p-2.5">Кузов</th><th class="p-2.5">Годы</th><th class="p-2.5">ДВС</th><th class="p-2.5">Мощность</th><th class="p-2.5">КПП / Привод</th><th class="p-2.5">0–100</th></tr></thead>' +
+        '<tbody class="divide-y divide-slate-100">' + list.map((m) =>
+          '<tr class="hover:bg-blue-50/40 cursor-pointer" data-open-mod="' + esc(m.id) + '">' +
+            '<td class="p-2.5 font-bold">' + esc(m.mark_name + ' ' + m.model_name) + ' <span class="font-normal text-slate-500">' + esc(m.name) + '</span></td>' +
+            '<td class="p-2.5">' + esc(m.body_name || '—') + '</td>' +
+            '<td class="p-2.5">' + yearsLabel(m.year_from, m.year_to) + '</td>' +
+            '<td class="p-2.5">' + esc(m.fuel || '—') + (m.engine_code ? ' <span class="font-mono text-indigo-700">' + esc(m.engine_code) + '</span>' : '') + '</td>' +
+            '<td class="p-2.5 font-semibold">' + (m.power_hp ? m.power_hp + ' л.с.' : '—') + '</td>' +
+            '<td class="p-2.5">' + esc((m.transmission || '—') + ' / ' + (m.drive || '—')) + '</td>' +
+            '<td class="p-2.5">' + (m.acceleration ? m.acceleration + ' с' : '—') + '</td>' +
+          '</tr>'
+        ).join('') + '</tbody></table></div>';
+    }
+
+    // ==================== DETAIL MODAL ====================
+    async function openDetailModal(modId) {
+      $('detail-modal').classList.remove('hidden');
+      $('detail-header').innerHTML = '<div class="text-sm text-slate-500">Загрузка...</div><button id="btn-close-detail" type="button">✕</button>';
+      $('detail-body').innerHTML = '<div class="py-12 text-center text-sm text-slate-400">Загрузка характеристик...</div>';
+      $('btn-close-detail').addEventListener('click', () => $('detail-modal').classList.add('hidden'));
+
+      const { data: m } = await sb.from('modifications').select('*').eq('id', modId).single();
+      if (!m) { $('detail-body').innerHTML = '<p class="text-sm text-red-600">Запись не найдена</p>'; return; }
+      state.detailMod = m;
+      state.detailTab = 'specs';
+      $('detail-opts-count').textContent = (m.options_codes || []).length;
+
+      $('detail-header').innerHTML =
+        '<div class="flex items-center gap-3 min-w-0">' + renderLogo(m.mark_id, m.mark_name, 'w-12 h-12') +
+          '<div class="min-w-0">' +
+            '<div class="text-xs font-semibold text-slate-500">' + esc(m.mark_name + ' ' + m.model_name) + (m.gen_name ? ' · ' + esc(m.gen_name) : '') + ' (' + yearsLabel(m.year_from, m.year_to) + ')</div>' +
+            '<h3 class="font-extrabold text-base sm:text-lg text-slate-900">' + esc(m.name) + '</h3>' +
+            '<div class="mt-1 flex flex-wrap gap-1.5 text-[11px]">' +
+              (m.body_name ? '<span class="px-2 py-0.5 rounded bg-slate-200/70">' + esc(m.body_name) + '</span>' : '') +
+              (m.engine_code ? '<span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-mono">ДВС: ' + esc(m.engine_code) + '</span>' : '') +
+              '<span class="text-slate-400 font-mono">ID: ' + esc(m.id) + '</span>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<button id="btn-close-detail" type="button" class="p-1.5 text-slate-400 hover:text-slate-700">✕</button>';
+      $('btn-close-detail').addEventListener('click', () => $('detail-modal').classList.add('hidden'));
+
+      renderDetailBody();
+      renderDetailFooter();
+    }
+
+    function renderDetailBody() {
+      const m = state.detailMod;
+      if (!m) return;
+      document.querySelectorAll('.dtab').forEach((b) => {
+        const a = b.dataset.dtab === state.detailTab;
+        b.classList.toggle('border-blue-600', a); b.classList.toggle('text-blue-600', a);
+        b.classList.toggle('border-transparent', !a); b.classList.toggle('text-slate-500', !a);
+      });
+
+      if (state.detailTab === 'specs') {
+        const kw = m.power_hp ? hpToKw(m.power_hp) : null;
+        const bhp = m.power_hp ? hpToBhp(m.power_hp) : null;
+        const specs = m.specs || {};
+        const groups = new Map();
+        state.specDic.forEach((meta) => {
+          const val = specs[meta.id];
+          if (!val) return;
+          const g = meta.group_name || 'Основные';
+          if (!groups.has(g)) groups.set(g, []);
+          groups.get(g).push({ name: meta.name, val, units: meta.units || '' });
+        });
+
+        let html = '<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mb-5">' +
+          kpi('Мощность', m.power_hp ? m.power_hp + ' л.с.' : '—', kw ? kw + ' кВт / ' + bhp + ' bhp' : '') +
+          kpi('Объём', m.displacement_cc ? fmtNum(m.displacement_cc) + ' см³' : '—', '') +
+          kpi('0–100', m.acceleration ? m.acceleration + ' с' : '—', '') +
+          kpi('Макс. скор.', m.max_speed ? m.max_speed + ' км/ч' : '—', '') +
+          kpi('Расход', m.consumption_mixed ? m.consumption_mixed + ' л' : '—', '') +
+          kpi('КПП / Привод', m.transmission || '—', m.drive || '') +
+        '</div><div class="grid grid-cols-1 md:grid-cols-2 gap-4">';
+
+        groups.forEach((rows, gName) => {
+          html += '<div class="border border-slate-200 rounded-xl overflow-hidden"><div class="bg-slate-50 px-3.5 py-2 border-b text-xs font-bold text-slate-700">' + esc(gName) + '</div><dl class="divide-y divide-slate-100 text-xs">' +
+            rows.map((r) => '<div class="px-3.5 py-2 flex justify-between gap-3"><dt class="text-slate-500">' + esc(r.name) + '</dt><dd class="font-semibold text-right">' + esc(r.val) + (r.units && !String(r.val).includes(r.units) ? ' <span class="font-normal text-slate-400">' + esc(r.units) + '</span>' : '') + '</dd></div>').join('') +
+          '</dl></div>';
+        });
+        html += '</div>';
+        $('detail-body').innerHTML = html;
+      } else {
+        const codes = m.options_codes || [];
+        if (!codes.length) {
+          $('detail-body').innerHTML = '<p class="text-center py-10 text-sm text-slate-500">Список опций для этой модификации не заполнен.</p>';
+          return;
+        }
+        const byCat = new Map();
+        codes.forEach((code) => {
+          const info = state.optDic[code];
+          const cat = info ? (info.category_name || info.group_name || 'Прочее') : 'Прочее';
+          const lbl = info ? info.option_name : code;
+          if (!byCat.has(cat)) byCat.set(cat, []);
+          byCat.get(cat).push(lbl);
+        });
+        $('detail-body').innerHTML = '<div class="space-y-4">' + Array.from(byCat.entries()).map(([cat, list]) =>
+          '<div><h4 class="text-xs font-bold uppercase text-slate-500 mb-2">' + esc(cat) + '</h4><div class="flex flex-wrap gap-1.5">' +
+            list.map((n) => '<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs">✓ ' + esc(n) + '</span>').join('') +
+          '</div></div>'
+        ).join('') + '</div>';
+      }
+    }
+
+    function kpi(l, v, s) {
+      return '<div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5"><div class="text-[10px] text-slate-400 uppercase">' + esc(l) + '</div><div class="text-sm font-extrabold">' + esc(v) + '</div>' + (s ? '<div class="text-[10px] text-slate-500 truncate">' + esc(s) + '</div>' : '') + '</div>';
+    }
+
+    function renderDetailFooter() {
+      const m = state.detailMod;
+      if (!m) return;
+      const inCmp = state.compareIds.includes(m.id);
+      const isFav = state.favIds.has(m.id);
+      $('detail-footer').innerHTML =
+        '<div class="flex flex-wrap gap-2">' +
+          '<button type="button" data-toggle-cmp="' + esc(m.id) + '" class="px-3 py-1.5 rounded-lg text-xs font-semibold border ' + (inCmp ? 'bg-blue-600 text-white border-blue-600' : 'bg-white border-slate-200') + '">' + (inCmp ? '✓ В сравнении' : '⚖ В сравнение') + '</button>' +
+          '<button type="button" data-toggle-fav="' + esc(m.id) + '" class="px-3 py-1.5 rounded-lg text-xs font-semibold border ' + (isFav ? 'bg-amber-400 text-slate-900 border-amber-400' : 'bg-white border-slate-200') + '">' + (isFav ? '★ В избранном' : '☆ В избранное') + '</button>' +
+          (state.user ? '<button id="btn-delete-mod" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-red-200 text-red-700 hover:bg-red-50">Удалить</button>' : '') +
+        '</div>' +
+        '<button id="btn-copy-tsv" type="button" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold">Копировать TSV</button>';
+
+      $('btn-copy-tsv').addEventListener('click', () => {
+        const tsv = [m.id, m.mark_name, m.model_name, m.gen_name || '', m.body_name || '', m.year_from || '', m.year_to || '', m.name, m.engine_code || '', m.fuel || '', m.displacement_cc || '', m.power_hp || '', m.transmission || '', m.drive || ''].join('\t');
+        navigator.clipboard.writeText(tsv).then(() => showToast('Скопировано в буфер'));
+      });
+
+      const delBtn = $('btn-delete-mod');
+      if (delBtn) {
+        delBtn.addEventListener('click', async () => {
+          const { error } = await sb.from('modifications').delete().eq('id', m.id);
+          if (error) { showToast('Ошибка удаления: ' + error.message); return; }
+          $('detail-modal').classList.add('hidden');
+          showToast('Модификация удалена');
+          if (state.nav === 'catalog') fetchCatalogPage();
+        });
+      }
+    }
+
+    // ==================== COMPARE & FAVORITES ====================
+    async function renderCompareView() {
+      if (!state.compareIds.length) {
+        $('compare-content').innerHTML = '<div class="bg-white border border-slate-200 rounded-xl p-10 text-center text-sm text-slate-500">Выберите до 4 модификаций кнопкой ⚖</div>';
+        return;
+      }
+      const { data } = await sb.from('modifications').select('*').in('id', state.compareIds);
+      const items = data || [];
+      let html = '<div class="bg-white border border-slate-200 rounded-xl overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-slate-50 border-b"><tr><th class="p-3 w-48">Параметр</th>' +
+        items.map((m) => '<th class="p-3 min-w-[180px]"><div class="font-bold">' + esc(m.mark_name + ' ' + m.model_name) + '</div><div class="text-blue-600">' + esc(m.name) + '</div></th>').join('') +
+      '</tr></thead><tbody class="divide-y divide-slate-100">';
+      state.specDic.forEach((meta) => {
+        const vals = items.map((m) => (m.specs || {})[meta.id] || '');
+        if (vals.every((v) => !v)) return;
+        if (state.compareOnlyDiff && new Set(vals).size <= 1) return;
+        html += '<tr><td class="p-2.5 text-slate-500 font-medium">' + esc(meta.name) + (meta.units ? ' (' + esc(meta.units) + ')' : '') + '</td>' +
+          vals.map((v) => '<td class="p-2.5 font-medium">' + esc(v || '—') + '</td>').join('') + '</tr>';
+      });
+      html += '</tbody></table></div>';
+      $('compare-content').innerHTML = html;
+    }
+
+    async function renderFavoritesView() {
+      const ids = Array.from(state.favIds);
+      if (!ids.length) {
+        $('favorites-content').innerHTML = '<div class="bg-white border border-slate-200 rounded-xl p-10 text-center text-sm text-slate-500">Избранное пусто</div>';
+        return;
+      }
+      const { data } = await sb.from('modifications').select(LIST_COLS).in('id', ids);
+      $('favorites-content').innerHTML = renderCardsGrid(data || []);
+    }
+
+    // ==================== 1-CLICK SEED IMPORTER ====================
+    async function runSeedImport() {
+      const file = $('import-file').files[0];
+      if (!file) { showToast('Выберите файл seed_data.json'); return; }
+      $('import-progress-wrap').classList.remove('hidden');
+      $('btn-start-import').disabled = true;
+      const setProg = (pct, msg) => { $('import-bar').style.width = pct + '%'; $('import-status').textContent = msg; };
+
+      try {
+        setProg(2, 'Чтение файла...');
+        const data = JSON.parse(await file.text());
+        const steps = [
+          ['body_types_dic', data.body_types_dic || []],
+          ['specifications_dic', data.specifications_dic || []],
+          ['options_dic', data.options_dic || []],
+          ['marks', data.marks || []],
+          ['models', data.models || []],
+          ['generations', data.generations || []],
+          ['configurations', data.configurations || []],
+          ['modifications', data.modifications || []]
+        ];
+        const totalRows = steps.reduce((a, s) => a + s[1].length, 0);
+        let doneRows = 0;
+
+        for (const [tbl, rows] of steps) {
+          const batchSize = tbl === 'modifications' ? 200 : 500;
+          for (let i = 0; i < rows.length; i += batchSize) {
+            const chunk = rows.slice(i, i + batchSize);
+            const { error } = await sb.from(tbl).upsert(chunk);
+            if (error) throw new Error(tbl + ': ' + error.message);
+            doneRows += chunk.length;
+            const pct = Math.min(100, Math.round((doneRows / totalRows) * 100));
+            setProg(pct, 'Загрузка ' + tbl + ': ' + Math.min(i + batchSize, rows.length) + ' / ' + rows.length);
+          }
+        }
+        setProg(100, 'Готово! Загружено записей: ' + fmtNum(totalRows));
+        showToast('База успешно загружена в Supabase!');
+        await loadDictionaries();
+        renderBrandsView();
+      } catch (err) {
+        $('import-status').textContent = 'Ошибка: ' + err.message;
+        showToast('Ошибка импорта: ' + err.message);
+      } finally {
+        $('btn-start-import').disabled = false;
+      }
+    }
+
+    // ==================== EVENTS ====================
+    function wireEvents() {
+      $('btn-home').addEventListener('click', () => { state.hierMark = null; state.hierModel = null; state.hierGen = null; state.hierConfId = null; setNav('brands'); });
+      document.querySelectorAll('.nav-tab').forEach((b) => b.addEventListener('click', () => setNav(b.dataset.nav)));
+      $('btn-jump-catalog').addEventListener('click', () => setNav('catalog'));
+      $('brand-search').addEventListener('input', (e) => { state.brandSearch = e.target.value; renderBrandsView(); });
+      $('brand-country-pills').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-country]');
+        if (!b) return;
+        if (b.dataset.country === 'POPULAR') { state.brandOnlyPopular = true; state.brandCountry = 'ALL'; }
+        else { state.brandOnlyPopular = false; state.brandCountry = b.dataset.country; }
+        renderBrandsView();
+      });
+
+      $('hierarchy-breadcrumbs').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-bc]');
+        if (!b) return;
+        if (b.dataset.bc === 'root') { state.hierMark = null; state.hierModel = null; state.hierGen = null; state.hierConfId = null; }
+        if (b.dataset.bc === 'mark') { state.hierModel = null; state.hierGen = null; state.hierConfId = null; }
+        if (b.dataset.bc === 'model') { state.hierGen = null; state.hierConfId = null; }
+        renderBrandsView();
+      });
+
+      document.addEventListener('click', async (e) => {
+        const om = e.target.closest('[data-open-mark]');
+        if (om) { state.hierMark = state.markById.get(om.dataset.openMark); state.hierModel = null; state.hierGen = null; state.hierConfId = null; renderBrandsView(); return; }
+        const omd = e.target.closest('[data-open-model]');
+        if (omd) { state.hierModel = { id: omd.dataset.openModel, name: omd.dataset.modelName }; state.hierGen = null; state.hierConfId = null; renderBrandsView(); return; }
+        const og = e.target.closest('[data-open-gen]');
+        if (og) { state.hierGen = { id: og.dataset.openGen, name: og.dataset.genName }; state.hierConfId = null; renderBrandsView(); return; }
+        const oc = e.target.closest('[data-open-conf]');
+        if (oc) { state.hierGen = { id: oc.dataset.genId, name: oc.dataset.genName }; state.hierConfId = oc.dataset.openConf; renderBrandsView(); return; }
+        const fm = e.target.closest('[data-filter-mark]');
+        if (fm) { $('f-mark').value = fm.dataset.filterMark; await loadModelsForFilter(fm.dataset.filterMark); state.page = 1; setNav('catalog'); return; }
+        const cmp = e.target.closest('[data-toggle-cmp]');
+        if (cmp) {
+          e.stopPropagation();
+          const id = cmp.dataset.toggleCmp;
+          const idx = state.compareIds.indexOf(id);
+          if (idx >= 0) state.compareIds.splice(idx, 1);
+          else if (state.compareIds.length < 4) state.compareIds.push(id);
+          else showToast('Максимум 4 модификации');
+          updateBadges();
+          if (state.detailMod && state.detailMod.id === id) renderDetailFooter();
+          if (state.nav === 'catalog') $('cat-results').innerHTML = state.viewMode === 'cards' ? renderCardsGrid(state.catItems) : renderTable(state.catItems);
+          return;
+        }
+        const fav = e.target.closest('[data-toggle-fav]');
+        if (fav) {
+          e.stopPropagation();
+          const id = fav.dataset.toggleFav;
+          if (state.favIds.has(id)) state.favIds.delete(id); else state.favIds.add(id);
+          saveFavs(); updateBadges();
+          if (state.detailMod && state.detailMod.id === id) renderDetailFooter();
+          if (state.nav === 'catalog') $('cat-results').innerHTML = state.viewMode === 'cards' ? renderCardsGrid(state.catItems) : renderTable(state.catItems);
+          if (state.nav === 'favorites') renderFavoritesView();
+          return;
+        }
+        const modBtn = e.target.closest('[data-open-mod]');
+        if (modBtn) { openDetailModal(modBtn.dataset.openMod); return; }
+        const pg = e.target.closest('[data-page]');
+        if (pg && !pg.disabled) { state.page = parseInt(pg.dataset.page, 10); fetchCatalogPage(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+      });
+
+      let deb = null;
+      const triggerSearch = () => { clearTimeout(deb); deb = setTimeout(() => { state.page = 1; fetchCatalogPage(); }, 250); };
+      ['cat-search', 'f-year-from', 'f-year-to', 'f-hp-from', 'f-hp-to'].forEach((id) => $(id).addEventListener('input', triggerSearch));
+      ['f-model', 'f-body', 'f-fuel', 'f-trans', 'f-drive', 'f-feeding', 'f-class', 'cat-sort'].forEach((id) => $(id).addEventListener('change', () => { state.page = 1; fetchCatalogPage(); }));
+      $('f-mark').addEventListener('change', async (e) => { await loadModelsForFilter(e.target.value); state.page = 1; fetchCatalogPage(); });
+
+      $('btn-toggle-filters').addEventListener('click', () => $('filters-panel').classList.toggle('hidden'));
+      $('btn-reset-filters').addEventListener('click', () => {
+        ['cat-search', 'f-mark', 'f-model', 'f-body', 'f-fuel', 'f-trans', 'f-drive', 'f-feeding', 'f-class', 'f-year-from', 'f-year-to', 'f-hp-from', 'f-hp-to'].forEach((id) => { $(id).value = ''; });
+        $('f-model').disabled = true;
+        state.page = 1; fetchCatalogPage();
+      });
+
+      $('btn-mode-cards').addEventListener('click', () => { state.viewMode = 'cards'; $('btn-mode-cards').className = 'px-2.5 py-1 rounded-md text-xs font-medium bg-slate-900 text-white'; $('btn-mode-table').className = 'px-2.5 py-1 rounded-md text-xs font-medium text-slate-600'; $('cat-results').innerHTML = renderCardsGrid(state.catItems); });
+      $('btn-mode-table').addEventListener('click', () => { state.viewMode = 'table'; $('btn-mode-table').className = 'px-2.5 py-1 rounded-md text-xs font-medium bg-slate-900 text-white'; $('btn-mode-cards').className = 'px-2.5 py-1 rounded-md text-xs font-medium text-slate-600'; $('cat-results').innerHTML = renderTable(state.catItems); });
+
+      $('btn-export-csv').addEventListener('click', () => {
+        if (!state.catItems.length) return;
+        const rows = [['ID', 'Марка', 'Модель', 'Поколение', 'Кузов', 'Модификация', 'Код ДВС', 'Мощность', 'КПП', 'Привод'].join(';')];
+        state.catItems.forEach((m) => rows.push([m.id, m.mark_name, m.model_name, m.gen_name || '', m.body_name || '', m.name, m.engine_code || '', m.power_hp || '', m.transmission || '', m.drive || ''].join(';')));
+        const blob = new Blob(['\uFEFF' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'autocatalog_page.csv'; a.click();
+      });
+
+      $('compare-only-diff').addEventListener('change', (e) => { state.compareOnlyDiff = e.target.checked; renderCompareView(); });
+      $('btn-compare-clear').addEventListener('click', () => { state.compareIds = []; updateBadges(); renderCompareView(); });
+      $('btn-fav-clear').addEventListener('click', () => { state.favIds.clear(); saveFavs(); updateBadges(); renderFavoritesView(); });
+
+      document.querySelectorAll('.dtab').forEach((b) => b.addEventListener('click', () => { state.detailTab = b.dataset.dtab; renderDetailBody(); }));
+      $('detail-modal').addEventListener('click', (e) => { if (e.target === $('detail-modal')) $('detail-modal').classList.add('hidden'); });
+
+      // Auth modal
+      const openAuth = () => $('auth-modal').classList.remove('hidden');
+      $('btn-team-auth').addEventListener('click', openAuth);
+      $('btn-banner-login').addEventListener('click', openAuth);
+      $('btn-close-auth').addEventListener('click', () => $('auth-modal').classList.add('hidden'));
+      $('auth-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        $('auth-error').classList.add('hidden');
+        const { data, error } = await sb.auth.signInWithPassword({ email: $('auth-email').value.trim(), password: $('auth-pass').value });
+        if (error) { $('auth-error').textContent = error.message; $('auth-error').classList.remove('hidden'); return; }
+        state.user = data.user;
+        updateAuthUI();
+        $('auth-modal').classList.add('hidden');
+        showToast('Вход выполнен');
+      });
+      $('btn-logout').addEventListener('click', async () => {
+        await sb.auth.signOut();
+        state.user = null;
+        updateAuthUI();
+        $('auth-modal').classList.add('hidden');
+        showToast('Вы вышли из аккаунта');
+      });
+
+      // Import modal
+      $('btn-open-import').addEventListener('click', () => $('import-modal').classList.remove('hidden'));
+      $('btn-close-import').addEventListener('click', () => $('import-modal').classList.add('hidden'));
+      $('btn-start-import').addEventListener('click', runSeedImport);
+
+      // Add modal
+      $('btn-open-add').addEventListener('click', () => $('add-modal').classList.remove('hidden'));
+      $('btn-close-add').addEventListener('click', () => $('add-modal').classList.add('hidden'));
+      $('btn-cancel-add').addEventListener('click', () => $('add-modal').classList.add('hidden'));
+      $('add-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const markId = $('add-mark').value;
+        const mark = state.markById.get(markId);
+        const modelName = $('add-model').value.trim();
+        const genName = $('add-gen').value.trim();
+        const bodyType = $('add-body').value;
+        const bodyName = state.bodyDic[bodyType] || bodyType;
+        const name = $('add-name').value.trim();
+        const eng = $('add-eng').value.trim();
+        const hp = parseFloat($('add-hp').value) || null;
+        const cc = parseFloat($('add-cc').value) || null;
+        const acc = parseFloat(String($('add-acc').value).replace(',', '.')) || null;
+        const spd = parseFloat($('add-spd').value) || null;
+        const rec = {
+          id: 'TEAM_' + Date.now(),
+          mark_id: markId,
+          mark_name: mark ? mark.name : markId,
+          model_name: modelName,
+          gen_name: genName || null,
+          name,
+          body_type: bodyType,
+          body_name: bodyName,
+          year_from: parseInt($('add-yfrom').value, 10) || null,
+          year_to: parseInt($('add-yto').value, 10) || null,
+          fuel: $('add-fuel').value,
+          transmission: $('add-trans').value,
+          drive: $('add-drive').value,
+          engine_code: eng || null,
+          power_hp: hp,
+          displacement_cc: cc,
+          acceleration: acc,
+          max_speed: spd,
+          search_text: [mark ? mark.name : '', mark ? mark.cyrillic_name : '', modelName, genName, bodyName, name, eng].join(' ').toLowerCase(),
+          specs: { engine_type: $('add-fuel').value, transmission: $('add-trans').value, gear_type: $('add-drive').value, power: hp ? String(hp) : null, displacement: cc ? String(cc) : null, acceleration: acc ? String(acc) : null, max_speed: spd ? String(spd) : null, engine_list: eng || null }
+        };
+        const { error } = await sb.from('modifications').insert(rec);
+        if (error) { showToast('Ошибка: ' + error.message); return; }
+        $('add-modal').classList.add('hidden');
+        $('add-form').reset();
+        showToast('Модификация сохранена в базу!');
+        setNav('catalog');
+      });
+    }
+
+    async function loadModelsForFilter(markId) {
+      const sel = $('f-model');
+      if (!markId) { sel.innerHTML = '<option value="">Сначала марку</option>'; sel.disabled = true; return; }
+      const { data } = await sb.from('models').select('id,name,mods_count').eq('mark_id', markId).order('name');
+      sel.disabled = false;
+      sel.innerHTML = '<option value="">Все модели</option>' + (data || []).map((m) => '<option value="' + esc(m.id) + '">' + esc(m.name) + ' (' + (m.mods_count || 0) + ')</option>').join('');
+    }
+
+    async function init() {
+      loadFavs();
+      updateBadges();
+      wireEvents();
+      const { data: { session } } = await sb.auth.getSession();
+      state.user = session ? session.user : null;
+      updateAuthUI();
+      await loadDictionaries();
+      renderBrandsView();
+    }
+
+    init();
+  })();
+  </script>
+</body>
+</html>
