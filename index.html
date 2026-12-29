@@ -624,6 +624,10 @@
       hierGens: [],
       hierModsByGen: {},
       expandedGenId: null,
+      modSortCol: 'name',
+      modSortDir: 'asc',
+      lastCatRows: [],
+      lastFavRows: [],
       // Catalog search state
       catPage: 1,
       catPageSize: 30,
@@ -1437,6 +1441,8 @@
       const mod = state.hierModels.find((x) => x.id === modelId);
       if (!mod) return;
       state.hierModel = mod;
+      state.modSortCol = 'name';
+      state.modSortDir = 'asc';
       state.hierGens = [];
       state.hierModsByGen = {};
       state.expandedGenId = null;
@@ -1506,31 +1512,75 @@
       `;
     }
 
+    function sortModsList(list) {
+      const col = state.modSortCol || 'name';
+      const dir = state.modSortDir === 'desc' ? -1 : 1;
+      const getVal = (m) => {
+        if (col === 'car') return `${m.mark_name || ''} ${m.model_name || ''}`.trim();
+        if (col === 'name') return m.name || '';
+        if (col === 'market') return marketOfMod(m)?.code || '';
+        if (col === 'drive') return driveToCode(m.drive) || m.drive || '';
+        if (col === 'fuel') return fuelToCode(m.fuel) || m.fuel || '';
+        if (col === 'disp') return m.displacement_cc != null ? Number(m.displacement_cc) : null;
+        if (col === 'engine_code') return m.engine_code || '';
+        if (col === 'period') return m.year_from != null ? Number(m.year_from) : null;
+        if (col === 'power') { const p = powerFromMod(m); return p ? p.kw : null; }
+        if (col === 'trans') return transToCode(m.transmission) || m.transmission || '';
+        if (col === 'body') return bodyToCode(m.body_type, m.body_name) || m.body_name || '';
+        return m.name || '';
+      };
+      return [...list].sort((a, b) => {
+        const va = getVal(a);
+        const vb = getVal(b);
+        const aEmpty = va === null || va === '' || va === undefined;
+        const bEmpty = vb === null || vb === '' || vb === undefined;
+        if (aEmpty && bEmpty) return (a.name || '').localeCompare(b.name || '', 'ru', { numeric: true });
+        if (aEmpty) return 1;
+        if (bEmpty) return -1;
+        let cmp = 0;
+        if (typeof va === 'number' && typeof vb === 'number') {
+          cmp = va - vb;
+        } else {
+          cmp = String(va).localeCompare(String(vb), 'ru', { numeric: true, sensitivity: 'base' });
+        }
+        if (cmp !== 0) return cmp * dir;
+        return (a.name || '').localeCompare(b.name || '', 'ru', { numeric: true });
+      });
+    }
+
     function renderModsTable(list, compact) {
       if (!list || !list.length) {
         return '<div class="p-6 text-center text-sm text-slate-500">Модификации не найдены</div>';
       }
+      const sorted = sortModsList(list);
+      const th = (col, label, extraCls) => {
+        const active = state.modSortCol === col;
+        const arrow = active
+          ? `<span class="ml-1 text-emerald-600">${state.modSortDir === 'asc' ? '▲' : '▼'}</span>`
+          : '<span class="ml-1 text-slate-300 opacity-0 group-hover:opacity-100">▲</span>';
+        return `<th data-sort-mod="${col}" class="py-2.5 cursor-pointer select-none hover:text-emerald-700 transition group ${active ? 'text-emerald-700' : ''} ${extraCls || 'px-3'}"><span class="inline-flex items-center">${label}${arrow}</span></th>`;
+      };
       return `
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse">
             <thead>
               <tr class="border-y border-slate-200 bg-slate-50/80 text-[11px] uppercase tracking-wider text-slate-500 font-semibold">
-                ${compact ? '' : '<th class="py-2.5 px-4">Автомобиль</th>'}
-                <th class="py-2.5 px-4">Модификация</th>
-                <th class="py-2.5 px-3">Рынок</th>
-                <th class="py-2.5 px-3">Привод</th>
-                <th class="py-2.5 px-3">Топливо</th>
-                <th class="py-2.5 px-3 text-right">Объём (cc)</th>
-                <th class="py-2.5 px-3">Код двигателя</th>
-                <th class="py-2.5 px-3 whitespace-nowrap">Период</th>
-                <th class="py-2.5 px-3 text-right whitespace-nowrap">Мощность <span class="normal-case font-normal text-slate-400">(kW / hp / PS)</span></th>
-                <th class="py-2.5 px-3">КПП</th>
-                <th class="py-2.5 px-3">Кузов</th>
+                ${compact ? '' : th('car', 'Автомобиль', 'px-4')}
+                ${th('name', 'Модификация', 'px-4')}
+                ${th('market', 'Рынок', 'px-3')}
+                ${th('drive', 'Привод', 'px-3')}
+                ${th('fuel', 'Топливо', 'px-3')}
+                ${th('disp', 'Объём (cc)', 'px-3 text-right')}
+                ${th('engine_code', 'Код двигателя', 'px-3')}
+                ${th('period', 'Период', 'px-3 whitespace-nowrap')}
+                ${th('power', 'Мощность <span class="normal-case font-normal text-slate-400 ml-1">(kW / hp / PS)</span>', 'px-3 text-right whitespace-nowrap')}
+                ${th('trans', 'КПП', 'px-3')}
+                ${th('body', 'Кузов', 'px-3')}
                 <th class="py-2.5 px-3 text-right">Действия</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 text-xs sm:text-sm">
-              ${list.map((m) => {
+              ${sorted.map((m) => {
                 const inCmp = state.compareIds.includes(m.id);
                 const inFav = state.favIds.has(m.id);
                 const yrs = fmtYears(m.year_from, m.year_to);
@@ -1601,7 +1651,8 @@
       const { data, count } = await q.range(from, to);
       state.catTotal = count || 0;
       $('catalog-count').textContent = 'Найдено: ' + fmtNum(state.catTotal);
-      $('catalog-results').innerHTML = renderModsTable(data || [], false);
+      state.lastCatRows = data || [];
+      $('catalog-results').innerHTML = renderModsTable(state.lastCatRows, false);
 
       const pages = Math.max(1, Math.ceil(state.catTotal / state.catPageSize));
       $('catalog-pagination').innerHTML = `
@@ -1951,7 +2002,8 @@
       }
       box.innerHTML = '<div class="p-8 text-center text-sm text-slate-500">Загрузка...</div>';
       const { data } = await sb.from('modifications').select(LIST_COLS).in('id', ids);
-      box.innerHTML = renderModsTable(data || [], false);
+      state.lastFavRows = data || [];
+      box.innerHTML = renderModsTable(state.lastFavRows, false);
     }
 
     // ==================== GLOBAL SEARCH DROPDOWN ====================
@@ -2112,6 +2164,21 @@
 
         const md = e.target.closest('[data-open-model]');
         if (md) { openModel(md.dataset.openModel); return; }
+
+        const sm = e.target.closest('[data-sort-mod]');
+        if (sm) {
+          const col = sm.dataset.sortMod;
+          if (state.modSortCol === col) {
+            state.modSortDir = state.modSortDir === 'asc' ? 'desc' : 'asc';
+          } else {
+            state.modSortCol = col;
+            state.modSortDir = 'asc';
+          }
+          if (state.nav === 'brands' && state.hierModel) renderModelDetail();
+          else if (state.nav === 'catalog') $('catalog-results').innerHTML = renderModsTable(state.lastCatRows, false);
+          else if (state.nav === 'favorites') $('favorites-container').innerHTML = renderModsTable(state.lastFavRows, false);
+          return;
+        }
 
         const tg = e.target.closest('[data-toggle-gen]');
         if (tg) {
