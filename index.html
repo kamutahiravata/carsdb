@@ -1584,7 +1584,7 @@
                 const inCmp = state.compareIds.includes(m.id);
                 const inFav = state.favIds.has(m.id);
                 const yrs = fmtModPeriod(m);
-                const vIcon = validationIcon(m.specs?.validation_status, 15);
+                const vIcon = validationIcon(modValidationStatus(m), 15);
                 return `
                 <tr class="hover:bg-emerald-50/40 transition cursor-pointer" data-open-mod="${esc(m.id)}">
                   ${compact ? '' : `
@@ -1673,6 +1673,11 @@
       doubtful: { label: 'Модификация сомнительна', bg: '#EAB308', title: 'Модификация сомнительна' },
       review:   { label: 'Модификация на проверке', bg: '#EF4444', title: 'Модификация на проверке' }
     };
+
+    function modValidationStatus(m) {
+      const s = m?.specs?.validation_status;
+      return (s && VALIDATION_STATUS_MAP[s]) ? s : 'review';
+    }
 
     function validationIcon(status, sizePx) {
       const meta = VALIDATION_STATUS_MAP[status];
@@ -1783,7 +1788,7 @@
       state.detailMod = data;
       const specs = data.specs || {};
       const periodStr = fmtModPeriod(data);
-      const valStatus = specs.validation_status || '';
+      const valStatus = modValidationStatus(data);
       const detMkt = marketOfMod(data);
       const bodyCode = bodyToCode(data.body_type, data.body_name);
       const fuelCode = fuelToCode(data.fuel);
@@ -1944,7 +1949,7 @@
       if (!m) return;
       const specs = m.specs || {};
       const curMkt = specs.market || '';
-      const curVal = specs.validation_status || '';
+      const curVal = modValidationStatus(m);
       const bodyOpts = bodySelectOptions(m.body_type, m.body_name);
       const pwr = powerFromMod(m);
 
@@ -2086,12 +2091,11 @@
               ${[
                 ['valid', 'Модификация валидна'],
                 ['doubtful', 'Модификация сомнительна'],
-                ['review', 'Модификация на проверке'],
-                ['', 'Не указана']
+                ['review', 'Модификация на проверке']
               ].map(([val, lbl]) => `
                 <label class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg border bg-white cursor-pointer hover:border-emerald-400 transition ${curVal === val ? 'border-emerald-500 ring-1 ring-emerald-500/30' : 'border-slate-200'}">
                   <input type="radio" name="ed-validation" value="${val}" ${curVal === val ? 'checked' : ''} class="accent-emerald-600" />
-                  ${val ? validationIcon(val, 18) : '<span class="w-[18px] h-[18px] rounded-full border border-dashed border-slate-300 inline-block shrink-0"></span>'}
+                  ${validationIcon(val, 18)}
                   <span class="text-xs sm:text-sm font-medium text-slate-800">${esc(lbl)}</span>
                 </label>`).join('')}
             </div>
@@ -2162,7 +2166,7 @@
         });
 
         const valRadio = document.querySelector('input[name="ed-validation"]:checked');
-        setOrDel('validation_status', valRadio ? valRadio.value : '');
+        setOrDel('validation_status', valRadio ? valRadio.value : 'review');
 
         const kwVal = $('ed-kw').value !== '' ? Number($('ed-kw').value) : null;
         if (kwVal != null && !isNaN(kwVal)) nextSpecs.power_kw = kwVal;
