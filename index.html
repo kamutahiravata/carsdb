@@ -1583,7 +1583,8 @@
               ${sorted.map((m) => {
                 const inCmp = state.compareIds.includes(m.id);
                 const inFav = state.favIds.has(m.id);
-                const yrs = fmtYears(m.year_from, m.year_to);
+                const yrs = fmtModPeriod(m);
+                const vIcon = validationIcon(m.specs?.validation_status, 15);
                 return `
                 <tr class="hover:bg-emerald-50/40 transition cursor-pointer" data-open-mod="${esc(m.id)}">
                   ${compact ? '' : `
@@ -1591,7 +1592,7 @@
                       <div class="font-bold text-slate-900">${esc(m.mark_name)} ${esc(m.model_name)}</div>
                       <div class="text-[11px] text-slate-400 tabular">${esc(m.gen_name || '')}${yrs ? ' · ' + esc(yrs) : ''}</div>
                     </td>`}
-                  <td class="py-2.5 px-4 font-semibold text-slate-900 whitespace-nowrap">${esc(m.name)}</td>
+                  <td class="py-2.5 px-4 font-semibold text-slate-900 whitespace-nowrap"><span class="inline-flex items-center gap-1.5">${vIcon}<span>${esc(m.name)}</span></span></td>
                   <td class="py-2.5 px-3">${marketOfMod(m) ? marketBadge(marketOfMod(m)) : '<span class="text-slate-400">—</span>'}</td>
                   <td class="py-2.5 px-3">${drivePill(m.drive)}</td>
                   <td class="py-2.5 px-3">${fuelPill(m.fuel)}</td>
@@ -1666,6 +1667,107 @@
       if (bn) bn.onclick = () => { if (state.catPage < pages) { state.catPage++; fetchCatalogPage(); } };
     }
 
+    // ==================== VALIDATION & PERIOD HELPERS ====================
+    const VALIDATION_STATUS_MAP = {
+      valid:    { label: 'Модификация валидна',     bg: '#16A34A', title: 'Модификация валидна' },
+      doubtful: { label: 'Модификация сомнительна', bg: '#EAB308', title: 'Модификация сомнительна' },
+      review:   { label: 'Модификация на проверке', bg: '#EF4444', title: 'Модификация на проверке' }
+    };
+
+    function validationIcon(status, sizePx) {
+      const meta = VALIDATION_STATUS_MAP[status];
+      if (!meta) return '';
+      const sz = sizePx || 16;
+      let inner = '';
+      if (status === 'valid') {
+        inner = '<path d="M5.5 10.5l3 3 6-6.5" stroke="#FFFFFF" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>';
+      } else if (status === 'doubtful') {
+        inner = '<line x1="5.5" y1="10" x2="14.5" y2="10" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>';
+      } else if (status === 'review') {
+        inner = '<path d="M6.5 6.5l7 7M13.5 6.5l-7 7" stroke="#FFFFFF" stroke-width="2.3" stroke-linecap="round"/>';
+      }
+      return `<svg width="${sz}" height="${sz}" viewBox="0 0 20 20" class="inline-block shrink-0 align-middle" title="${esc(meta.title)}" aria-label="${esc(meta.title)}"><title>${esc(meta.title)}</title><circle cx="10" cy="10" r="9.5" fill="${meta.bg}"/>${inner}</svg>`;
+    }
+
+    function modDateFrom(m) {
+      const df = m?.specs?.date_from;
+      if (df != null && String(df).trim() !== '') return String(df).trim();
+      return m?.year_from != null ? String(m.year_from) : '';
+    }
+
+    function modDateTo(m) {
+      const dt = m?.specs?.date_to;
+      if (dt != null && String(dt).trim() !== '') return String(dt).trim();
+      return m?.year_to != null ? String(m.year_to) : '';
+    }
+
+    function fmtModPeriod(m) {
+      const a = modDateFrom(m);
+      const b = modDateTo(m);
+      if (a && b) return a === b ? a : `${a} – ${b}`;
+      if (a) return `${a} –`;
+      if (b) return `– ${b}`;
+      return '';
+    }
+
+    function parseYearFromDateStr(str) {
+      const s = String(str || '').trim();
+      if (!s) return null;
+      const m = s.match(/^(\d{4})/);
+      return m ? Number(m[1]) : null;
+    }
+
+    const EXTRA_SPEC_GROUPS = [
+      {
+        title: 'Электро / Гибрид',
+        fields: [
+          { key: 'electric_power', label: 'Мощность электромотора', unit: '' },
+          { key: 'electric_torque', label: 'Момент электромотора', unit: '' },
+          { key: 'ev_range', label: 'Запас хода на электротяге', unit: '' }
+        ]
+      },
+      {
+        title: 'Динамика и расход',
+        fields: [
+          { key: 'zero_to_100', label: 'Разгон 0–100 км/ч', unit: 'с', fallbackCol: 'acceleration' },
+          { key: 'top_speed', label: 'Максимальная скорость', unit: 'км/ч', fallbackCol: 'max_speed' },
+          { key: 'fuel_combined', label: 'Смешанный расход', unit: 'л/100 км', fallbackCol: 'consumption_mixed' },
+          { key: 'fuel_capacity', label: 'Объём бака', unit: '' },
+          { key: 'co2_emissions', label: 'Выбросы CO₂', unit: '' }
+        ]
+      },
+      {
+        title: 'Габариты и масса',
+        fields: [
+          { key: 'length_mm', label: 'Длина', unit: 'мм' },
+          { key: 'width_mm', label: 'Ширина', unit: 'мм' },
+          { key: 'height_mm', label: 'Высота', unit: 'мм' },
+          { key: 'wheelbase_mm', label: 'Колёсная база', unit: 'мм' },
+          { key: 'ground_clearance', label: 'Клиренс', unit: '' },
+          { key: 'curb_weight_kg', label: 'Снаряжённая масса', unit: 'кг' },
+          { key: 'gross_weight', label: 'Полная масса', unit: '' },
+          { key: 'cargo_volume', label: 'Объём багажника', unit: '' }
+        ]
+      },
+      {
+        title: 'Шасси и шины',
+        fields: [
+          { key: 'front_brake', label: 'Передние тормоза', unit: '' },
+          { key: 'rear_brake', label: 'Задние тормоза', unit: '' },
+          { key: 'tire_size', label: 'Размер шин', unit: '' },
+          { key: 'turning_circle', label: 'Диаметр разворота', unit: '' },
+          { key: 'aerodynamics_cd', label: 'Коэффициент Cx', unit: '' }
+        ]
+      }
+    ];
+
+    const KNOWN_SPEC_KEYS = new Set([
+      'source', 'segment', 'market', 'date_from', 'date_to', 'model_code', 'validation_status',
+      'displacement_cc', 'cylinders', 'power_hp', 'power_kw', 'power_bhp', 'torque_nm', 'fuel_system',
+      'transmission_detail', 'drivetrain_detail',
+      ...EXTRA_SPEC_GROUPS.flatMap((g) => g.fields.map((f) => f.key))
+    ]);
+
     // ==================== DETAIL MODAL ====================
     async function openDetailModal(modId) {
       $('detail-modal').classList.remove('hidden');
@@ -1679,67 +1781,145 @@
         return;
       }
       state.detailMod = data;
-      const yrs = fmtYears(data.year_from, data.year_to);
+      const specs = data.specs || {};
+      const periodStr = fmtModPeriod(data);
+      const valStatus = specs.validation_status || '';
+      const detMkt = marketOfMod(data);
+      const bodyCode = bodyToCode(data.body_type, data.body_name);
+      const fuelCode = fuelToCode(data.fuel);
+      const transCode = transToCode(data.transmission);
+      const driveCode = driveToCode(data.drive);
+
       $('detail-header').innerHTML = `
         <div class="flex items-center gap-3 min-w-0">
           ${renderLogo(data.mark_id, data.mark_name, 'w-12 h-12')}
           <div class="min-w-0">
             <h3 class="font-extrabold text-base sm:text-lg text-slate-900 leading-tight">${esc(data.mark_name)} ${esc(data.model_name)}</h3>
             <div class="flex items-center gap-2 flex-wrap mt-0.5">
-              <span class="text-xs sm:text-sm text-slate-700 font-medium">${esc(data.name)}</span>
-              ${bodyToCode(data.body_type, data.body_name) ? bodyPill(data.body_type, data.body_name) : ''}
-              ${fuelPill(data.fuel)}
-              ${data.transmission ? transPill(data.transmission) : ''}
+              <span class="inline-flex items-center gap-1.5 text-xs sm:text-sm text-slate-700 font-medium">${validationIcon(valStatus, 16)}<span>${esc(data.name)}</span></span>
+              ${detMkt ? marketBadge(detMkt) : ''}
               ${data.drive ? drivePill(data.drive) : ''}
-              ${marketOfMod(data) ? marketBadge(marketOfMod(data)) : ''}
+              ${data.fuel ? fuelPill(data.fuel) : ''}
+              ${data.transmission ? transPill(data.transmission) : ''}
+              ${bodyCode ? bodyPill(data.body_type, data.body_name) : ''}
             </div>
-            <div class="text-xs text-slate-400 mt-0.5 tabular">${esc(data.gen_name || '')}${yrs ? ' · ' + esc(yrs) : ''}${data.body_name ? ' · ' + esc(data.body_name) : ''}</div>
+            <div class="text-xs text-slate-400 mt-0.5 tabular">${esc(data.gen_name || '')}${periodStr ? ' · ' + esc(periodStr) : ''}</div>
           </div>
         </div>
         <button id="btn-close-detail" type="button" class="text-slate-400 hover:text-slate-700 text-xl leading-none p-1">✕</button>
       `;
 
-      const specs = data.specs || {};
       const pwr = powerFromMod(data);
+      const zero100 = specs.zero_to_100 != null && specs.zero_to_100 !== '' ? specs.zero_to_100 : data.acceleration;
+      const topSpd = specs.top_speed != null && specs.top_speed !== '' ? specs.top_speed : data.max_speed;
       const kpiCards = [
         ['Мощность', pwr ? (pwr.kw + ' kW') : '—', pwr ? (pwr.hp + ' hp · ' + pwr.ps + ' PS') : ''],
-        ['Объём', data.displacement_cc ? fmtNum(data.displacement_cc) + ' cc' : '—', data.engine_code ? 'Код: ' + data.engine_code : (specs.cylinders ? specs.cylinders + ' цил.' : '')],
-        ['Момент', specs.torque_nm ? fmtNum(specs.torque_nm) + ' Н·м' : '—', data.fuel || ''],
-        ['0–100 км/ч', data.acceleration ? data.acceleration + ' с' : '—', data.max_speed ? 'макс. ' + data.max_speed + ' км/ч' : '']
+        ['Объём', data.displacement_cc ? fmtNum(data.displacement_cc) + ' см³' : '—', data.engine_code ? 'Код: ' + data.engine_code : (specs.cylinders ? specs.cylinders + ' цил.' : '')],
+        ['Момент', specs.torque_nm ? fmtNum(specs.torque_nm) + ' Н·м' : '—', fuelCode ? FUEL_CHIP_MAP[fuelCode].title : (data.fuel || '')],
+        ['0–100 км/ч', zero100 ? zero100 + ' с' : '—', topSpd ? 'макс. ' + topSpd + ' км/ч' : '']
       ];
 
-      // Group specs by specifications_dic
-      const groups = {};
-      const addSpecRow = (grp, label, val, unit) => {
-        if (val == null || val === '') return;
-        (groups[grp] = groups[grp] || []).push([label, String(val) + (unit ? ' ' + unit : '')]);
-      };
+      const renderSection = (title, rowsHtml) => `
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-700 mb-1.5">${esc(title)}</h4>
+          <div class="border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100">
+            ${rowsHtml.map(([label, valHtml], i) => `
+              <div class="px-3.5 py-2 flex items-center justify-between gap-4 text-xs sm:text-sm ${i % 2 ? 'bg-slate-50/60' : 'bg-white'}">
+                <span class="text-slate-500">${esc(label)}</span>
+                <span class="font-semibold text-slate-900 text-right tabular">${valHtml}</span>
+              </div>`).join('')}
+          </div>
+        </div>`;
 
-      addSpecRow('Основные', 'Марка', data.mark_name, '');
-      addSpecRow('Основные', 'Модель', data.model_name, '');
-      addSpecRow('Основные', 'Поколение', data.gen_name, '');
-      const detMkt = marketOfMod(data);
-      addSpecRow('Основные', 'Рынок', detMkt ? detMkt.label : null, '');
-      addSpecRow('Основные', 'Годы выпуска', yrs, '');
-      addSpecRow('Основные', 'Тип кузова', data.body_name, '');
-      addSpecRow('Основные', 'Код двигателя', data.engine_code, '');
-      addSpecRow('Основные', 'Мощность (kW / hp / PS)', pwr ? `${pwr.kw} kW / ${pwr.hp} hp / ${pwr.ps} PS` : null, '');
-      addSpecRow('Основные', 'Топливо', data.fuel, '');
-      addSpecRow('Основные', 'Коробка передач', data.transmission, '');
-      addSpecRow('Основные', 'Привод', data.drive, '');
+      const emptyDash = '<span class="text-slate-400 font-normal">—</span>';
+      const valText = (v, unit) => (v != null && String(v).trim() !== '') ? esc(String(v) + (unit ? ' ' + unit : '')) : emptyDash;
 
-      const used = new Set();
-      state.specsDicList.forEach((sd) => {
-        if (specs[sd.id] != null && specs[sd.id] !== '' && sd.id !== 'source') {
-          addSpecRow(sd.group_name || 'Характеристики', sd.name, specs[sd.id], sd.units || '');
-          used.add(sd.id);
-        }
+      const sections = [];
+
+      // 1. Основные
+      const bodyDisplay = bodyCode
+        ? `<span class="inline-flex items-center gap-1.5 justify-end">${bodyBadgeEl(bodyCode)}<span>${esc(BODY_CHIP_MAP[bodyCode].title)}</span></span>`
+        : (data.body_name ? esc(data.body_name) : emptyDash);
+      const marketDisplay = detMkt
+        ? `<span class="inline-flex items-center gap-1.5 justify-end">${marketBadge(detMkt)}<span>${esc(detMkt.label)}</span></span>`
+        : emptyDash;
+
+      sections.push(renderSection('Основные', [
+        ['Марка', valText(data.mark_name)],
+        ['Модель', valText(data.model_name)],
+        ['Поколение', valText(data.gen_name)],
+        ['Рынок', marketDisplay],
+        ['Дата начала выпуска', valText(modDateFrom(data))],
+        ['Дата окончания выпуска', valText(modDateTo(data))],
+        ['Код модели', valText(specs.model_code)],
+        ['Кузов', bodyDisplay]
+      ]));
+
+      // 2. Двигатель
+      const fuelDisplay = fuelCode
+        ? `<span class="inline-flex items-center gap-1.5 justify-end">${fuelBadgeEl(fuelCode)}<span>${esc(FUEL_CHIP_MAP[fuelCode].title)}</span></span>`
+        : (data.fuel ? esc(data.fuel) : emptyDash);
+      const dispDisplay = data.displacement_cc ? `${fmtNum(data.displacement_cc)} см³` : emptyDash;
+      const pwrDisplay = pwr ? `${pwr.kw} kW / ${pwr.hp} hp / ${pwr.ps} PS` : emptyDash;
+      const torqueDisplay = (specs.torque_nm != null && String(specs.torque_nm).trim() !== '')
+        ? `${esc(specs.torque_nm)} Н·м`
+        : emptyDash;
+
+      sections.push(renderSection('Двигатель', [
+        ['Топливо', fuelDisplay],
+        ['Объём (см³)', dispDisplay],
+        ['Код двигателя', data.engine_code ? `<span class="font-mono">${esc(data.engine_code)}</span>` : emptyDash],
+        ['Мощность (kW / hp / PS)', pwrDisplay],
+        ['Цилиндры', valText(specs.cylinders)],
+        ['Крутящий момент', torqueDisplay],
+        ['Система питания', valText(specs.fuel_system)]
+      ]));
+
+      // 3. Трансмиссия
+      const transDisplay = transCode
+        ? `<span class="inline-flex items-center gap-1.5 justify-end">${transBadgeEl(transCode)}<span>${esc(TRANS_CHIP_MAP[transCode].title)}</span></span>`
+        : (data.transmission ? esc(data.transmission) : emptyDash);
+      const driveDisplay = driveCode
+        ? `<span class="inline-flex items-center gap-1.5 justify-end">${driveTextEl(driveCode)}<span>${esc(DRIVE_CHIP_MAP[driveCode].title)}</span></span>`
+        : (data.drive ? esc(data.drive) : emptyDash);
+
+      sections.push(renderSection('Трансмиссия', [
+        ['Коробка передач', transDisplay],
+        ['Привод', driveDisplay]
+      ]));
+
+      // 4. Остальные группы (Электро / Гибрид, Динамика и расход, Габариты и масса, Шасси и шины)
+      EXTRA_SPEC_GROUPS.forEach((grp) => {
+        const rows = [];
+        grp.fields.forEach((f) => {
+          let v = specs[f.key];
+          if ((v == null || String(v).trim() === '') && f.fallbackCol && data[f.fallbackCol] != null && String(data[f.fallbackCol]).trim() !== '') {
+            v = data[f.fallbackCol];
+          }
+          if (v != null && String(v).trim() !== '') {
+            const s = String(v).trim();
+            const hasUnit = f.unit && s.toLowerCase().includes(f.unit.toLowerCase());
+            rows.push([f.label, esc(s + (f.unit && !hasUnit ? ' ' + f.unit : ''))]);
+          }
+        });
+        if (rows.length) sections.push(renderSection(grp.title, rows));
       });
+
+      // Любые нестандартные дополнительные поля из specs
+      const extraRows = [];
       Object.entries(specs).forEach(([k, v]) => {
-        if (!used.has(k) && k !== 'source' && v != null && v !== '') {
-          addSpecRow('Дополнительно', k, v, '');
+        if (!KNOWN_SPEC_KEYS.has(k) && v != null && String(v).trim() !== '') {
+          extraRows.push([k, esc(String(v))]);
         }
       });
+      if (extraRows.length) sections.push(renderSection('Дополнительно', extraRows));
+
+      // 5. Валидация (вместо «Общие»)
+      const valMeta = VALIDATION_STATUS_MAP[valStatus];
+      const valDisplay = valMeta
+        ? `<span class="inline-flex items-center gap-2 justify-end">${validationIcon(valStatus, 18)}<span>${esc(valMeta.label)}</span></span>`
+        : '<span class="text-slate-400 font-normal">Не указана</span>';
+      sections.push(renderSection('Валидация', [['Статус валидации', valDisplay]]));
 
       $('detail-body').innerHTML = `
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -1751,17 +1931,7 @@
             </div>`).join('')}
         </div>
         <div class="space-y-4">
-          ${Object.entries(groups).map(([grp, rows]) => `
-            <div>
-              <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-700 mb-1.5">${esc(grp)}</h4>
-              <div class="border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100">
-                ${rows.map(([k, v], i) => `
-                  <div class="px-3.5 py-2 flex items-center justify-between gap-4 text-xs sm:text-sm ${i % 2 ? 'bg-slate-50/60' : 'bg-white'}">
-                    <span class="text-slate-500">${esc(k)}</span>
-                    <span class="font-semibold text-slate-900 text-right tabular">${esc(v)}</span>
-                  </div>`).join('')}
-              </div>
-            </div>`).join('')}
+          ${sections.join('')}
         </div>`;
 
       renderDetailFooter();
@@ -1772,69 +1942,161 @@
     function openDetailEditForm() {
       const m = state.detailMod;
       if (!m) return;
-      const curMkt = m?.specs?.market || '';
+      const specs = m.specs || {};
+      const curMkt = specs.market || '';
+      const curVal = specs.validation_status || '';
       const bodyOpts = bodySelectOptions(m.body_type, m.body_name);
+      const pwr = powerFromMod(m);
+
+      const getSpecVal = (key, fallbackCol) => {
+        if (specs[key] != null && String(specs[key]).trim() !== '') return String(specs[key]);
+        if (fallbackCol && m[fallbackCol] != null && String(m[fallbackCol]).trim() !== '') return String(m[fallbackCol]);
+        return '';
+      };
+
+      const inpCls = 'w-full h-9 px-2.5 text-sm border border-slate-200 rounded-lg bg-white outline-none focus:border-emerald-500';
+      const lblCls = 'block text-xs font-medium text-slate-700 mb-1';
+      const secHead = (title) => `<h4 class="text-xs font-bold uppercase tracking-wider text-emerald-700 mb-2 pt-1">${esc(title)}</h4>`;
 
       $('detail-body').innerHTML = `
-        <form id="edit-mod-form" class="space-y-4">
-          <div class="text-xs text-slate-500 bg-emerald-50/70 border border-emerald-200 rounded-lg px-3 py-2">
-            Измените нужные поля и нажмите <strong>«Сохранить изменения»</strong> — данные сразу обновятся в базе.
+        <form id="edit-mod-form" class="space-y-5">
+          <div class="text-xs text-slate-600 bg-emerald-50/70 border border-emerald-200 rounded-lg px-3 py-2">
+            Все поля карточки доступны для редактирования. Измените нужные значения и нажмите <strong>«Сохранить изменения»</strong>.
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div class="sm:col-span-2">
-              <label class="block text-xs font-medium text-slate-700 mb-1">Название модификации</label>
-              <input id="ed-name" type="text" value="${esc(m.name || '')}" class="w-full h-9 px-2.5 text-sm border border-slate-200 rounded-lg outline-none focus:border-emerald-500" />
-            </div>
-            <div>
-              <label class="block text-xs font-medium text-slate-700 mb-1">Плашка топлива / двигателя</label>
-              <select id="ed-fuel" class="w-full h-9 px-2.5 text-sm border border-slate-200 rounded-lg bg-white outline-none focus:border-emerald-500">${fuelSelectOptions(m.fuel)}</select>
-            </div>
-            <div>
-              <label class="block text-xs font-medium text-slate-700 mb-1">Рынок</label>
-              <select id="ed-market" class="w-full h-9 px-2.5 text-sm border border-slate-200 rounded-lg bg-white outline-none focus:border-emerald-500">
-                <option value="" ${curMkt === '' ? 'selected' : ''}>По стране марки</option>
-                <option value="EU" ${curMkt === 'EU' ? 'selected' : ''}>Европа (EU)</option>
-                <option value="RU" ${curMkt === 'RU' ? 'selected' : ''}>Россия (RU)</option>
-                <option value="JP" ${curMkt === 'JP' ? 'selected' : ''}>Япония (JP)</option>
-                <option value="US" ${curMkt === 'US' ? 'selected' : ''}>США (US)</option>
-                <option value="CN" ${curMkt === 'CN' ? 'selected' : ''}>Китай (CN)</option>
-                <option value="KR" ${curMkt === 'KR' ? 'selected' : ''}>Корея (KR)</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-medium text-slate-700 mb-1">Кузов</label>
-              <select id="ed-body" class="w-full h-9 px-2.5 text-sm border border-slate-200 rounded-lg bg-white outline-none focus:border-emerald-500">${bodyOpts}</select>
-            </div>
-            <div>
-              <label class="block text-xs font-medium text-slate-700 mb-1">Коробка передач</label>
-              <select id="ed-trans" class="w-full h-9 px-2.5 text-sm border border-slate-200 rounded-lg bg-white outline-none focus:border-emerald-500">${transSelectOptions(m.transmission)}</select>
-            </div>
-            <div>
-              <label class="block text-xs font-medium text-slate-700 mb-1">Привод</label>
-              <select id="ed-drive" class="w-full h-9 px-2.5 text-sm border border-slate-200 rounded-lg bg-white outline-none focus:border-emerald-500">${driveSelectOptions(m.drive)}</select>
-            </div>
-            <div>
-              <label class="block text-xs font-medium text-slate-700 mb-1">Мощность, кВт (kW)</label>
-              <input id="ed-kw" type="number" step="0.1" value="${powerFromMod(m) ? esc(powerFromMod(m).kw) : ''}" placeholder="Например: 115" class="w-full h-9 px-2.5 text-sm border border-slate-200 rounded-lg outline-none focus:border-emerald-500" />
-              <div id="ed-kw-preview" class="text-[11px] text-emerald-700 font-medium mt-1 tabular">${powerFromMod(m) ? `→ ${powerFromMod(m).kw} kW / ${powerFromMod(m).hp} hp / ${powerFromMod(m).ps} PS` : ''}</div>
-            </div>
-            <div>
-              <label class="block text-xs font-medium text-slate-700 mb-1">Объём, cc</label>
-              <input id="ed-disp" type="number" value="${m.displacement_cc != null ? esc(m.displacement_cc) : ''}" placeholder="Например: 1598" class="w-full h-9 px-2.5 text-sm border border-slate-200 rounded-lg outline-none focus:border-emerald-500" />
-            </div>
-            <div>
-              <label class="block text-xs font-medium text-slate-700 mb-1">Код двигателя</label>
-              <input id="ed-engine-code" type="text" value="${esc(m.engine_code || '')}" placeholder="Например: B48B20" class="w-full h-9 px-2.5 text-sm font-mono border border-slate-200 rounded-lg outline-none focus:border-emerald-500" />
-            </div>
-            <div>
-              <label class="block text-xs font-medium text-slate-700 mb-1">Год от</label>
-              <input id="ed-yf" type="number" value="${m.year_from != null ? esc(m.year_from) : ''}" class="w-full h-9 px-2.5 text-sm border border-slate-200 rounded-lg outline-none focus:border-emerald-500" />
-            </div>
-            <div>
-              <label class="block text-xs font-medium text-slate-700 mb-1">Год до</label>
-              <input id="ed-yt" type="number" value="${m.year_to != null ? esc(m.year_to) : ''}" class="w-full h-9 px-2.5 text-sm border border-slate-200 rounded-lg outline-none focus:border-emerald-500" />
+
+          <!-- 1. Основные -->
+          <div class="border border-slate-200 rounded-xl p-3.5 bg-slate-50/40">
+            ${secHead('Основные')}
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="sm:col-span-2">
+                <label class="${lblCls}">Название модификации</label>
+                <input id="ed-name" type="text" value="${esc(m.name || '')}" class="${inpCls}" />
+              </div>
+              <div>
+                <label class="${lblCls}">Марка</label>
+                <input id="ed-mark-name" type="text" value="${esc(m.mark_name || '')}" class="${inpCls}" />
+              </div>
+              <div>
+                <label class="${lblCls}">Модель</label>
+                <input id="ed-model-name" type="text" value="${esc(m.model_name || '')}" class="${inpCls}" />
+              </div>
+              <div>
+                <label class="${lblCls}">Поколение</label>
+                <input id="ed-gen-name" type="text" value="${esc(m.gen_name || '')}" class="${inpCls}" />
+              </div>
+              <div>
+                <label class="${lblCls}">Рынок</label>
+                <select id="ed-market" class="${inpCls}">
+                  <option value="" ${curMkt === '' ? 'selected' : ''}>По стране марки</option>
+                  <option value="EU" ${curMkt === 'EU' ? 'selected' : ''}>Европа (EU)</option>
+                  <option value="RU" ${curMkt === 'RU' ? 'selected' : ''}>Россия (RU)</option>
+                  <option value="JP" ${curMkt === 'JP' ? 'selected' : ''}>Япония (JP)</option>
+                  <option value="US" ${curMkt === 'US' ? 'selected' : ''}>США (US)</option>
+                  <option value="CN" ${curMkt === 'CN' ? 'selected' : ''}>Китай (CN)</option>
+                  <option value="KR" ${curMkt === 'KR' ? 'selected' : ''}>Корея (KR)</option>
+                </select>
+              </div>
+              <div>
+                <label class="${lblCls}">Дата начала выпуска (ГГГГ.ММ)</label>
+                <input id="ed-date-from" type="text" value="${esc(modDateFrom(m))}" placeholder="Например: 2001.06" class="${inpCls} tabular" />
+              </div>
+              <div>
+                <label class="${lblCls}">Дата окончания выпуска (ГГГГ.ММ)</label>
+                <input id="ed-date-to" type="text" value="${esc(modDateTo(m))}" placeholder="Например: 2004.05" class="${inpCls} tabular" />
+              </div>
+              <div>
+                <label class="${lblCls}">Код модели</label>
+                <input id="ed-model-code" type="text" value="${esc(specs.model_code || '')}" placeholder="Например: C5 / 4B" class="${inpCls} font-mono" />
+              </div>
+              <div>
+                <label class="${lblCls}">Кузов</label>
+                <select id="ed-body" class="${inpCls}">${bodyOpts}</select>
+              </div>
             </div>
           </div>
+
+          <!-- 2. Двигатель -->
+          <div class="border border-slate-200 rounded-xl p-3.5 bg-slate-50/40">
+            ${secHead('Двигатель')}
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="${lblCls}">Топливо</label>
+                <select id="ed-fuel" class="${inpCls}">${fuelSelectOptions(m.fuel)}</select>
+              </div>
+              <div>
+                <label class="${lblCls}">Объём (см³)</label>
+                <input id="ed-disp" type="number" value="${m.displacement_cc != null ? esc(m.displacement_cc) : ''}" placeholder="Например: 1896" class="${inpCls} tabular" />
+              </div>
+              <div>
+                <label class="${lblCls}">Код двигателя</label>
+                <input id="ed-engine-code" type="text" value="${esc(m.engine_code || '')}" placeholder="Например: AWX / AVF" class="${inpCls} font-mono" />
+              </div>
+              <div>
+                <label class="${lblCls}">Мощность (kW)</label>
+                <input id="ed-kw" type="number" step="0.1" value="${pwr ? esc(pwr.kw) : ''}" placeholder="Например: 96" class="${inpCls} tabular" />
+                <div id="ed-kw-preview" class="text-[11px] text-emerald-700 font-medium mt-1 tabular">${pwr ? `→ ${pwr.kw} kW / ${pwr.hp} hp / ${pwr.ps} PS` : ''}</div>
+              </div>
+              <div>
+                <label class="${lblCls}">Цилиндры</label>
+                <input id="ed-spec-cylinders" type="text" value="${esc(getSpecVal('cylinders'))}" placeholder="Например: 4" class="${inpCls}" />
+              </div>
+              <div>
+                <label class="${lblCls}">Крутящий момент (Н·м)</label>
+                <input id="ed-spec-torque_nm" type="text" value="${esc(getSpecVal('torque_nm'))}" placeholder="Например: 285" class="${inpCls} tabular" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="${lblCls}">Система питания</label>
+                <input id="ed-spec-fuel_system" type="text" value="${esc(getSpecVal('fuel_system'))}" placeholder="Например: Common Rail / Direct Injection" class="${inpCls}" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. Трансмиссия -->
+          <div class="border border-slate-200 rounded-xl p-3.5 bg-slate-50/40">
+            ${secHead('Трансмиссия')}
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="${lblCls}">Коробка передач</label>
+                <select id="ed-trans" class="${inpCls}">${transSelectOptions(m.transmission)}</select>
+              </div>
+              <div>
+                <label class="${lblCls}">Привод</label>
+                <select id="ed-drive" class="${inpCls}">${driveSelectOptions(m.drive)}</select>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. Остальные группы -->
+          ${EXTRA_SPEC_GROUPS.map((grp) => `
+            <div class="border border-slate-200 rounded-xl p-3.5 bg-slate-50/40">
+              ${secHead(grp.title)}
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                ${grp.fields.map((f) => `
+                  <div>
+                    <label class="${lblCls}">${esc(f.label)}${f.unit ? ` (${esc(f.unit)})` : ''}</label>
+                    <input id="ed-spec-${esc(f.key)}" type="text" value="${esc(getSpecVal(f.key, f.fallbackCol))}" class="${inpCls}" />
+                  </div>`).join('')}
+              </div>
+            </div>`).join('')}
+
+          <!-- 5. Валидация -->
+          <div class="border border-slate-200 rounded-xl p-3.5 bg-slate-50/40">
+            ${secHead('Валидация')}
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              ${[
+                ['valid', 'Модификация валидна'],
+                ['doubtful', 'Модификация сомнительна'],
+                ['review', 'Модификация на проверке'],
+                ['', 'Не указана']
+              ].map(([val, lbl]) => `
+                <label class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg border bg-white cursor-pointer hover:border-emerald-400 transition ${curVal === val ? 'border-emerald-500 ring-1 ring-emerald-500/30' : 'border-slate-200'}">
+                  <input type="radio" name="ed-validation" value="${val}" ${curVal === val ? 'checked' : ''} class="accent-emerald-600" />
+                  ${val ? validationIcon(val, 18) : '<span class="w-[18px] h-[18px] rounded-full border border-dashed border-slate-300 inline-block shrink-0"></span>'}
+                  <span class="text-xs sm:text-sm font-medium text-slate-800">${esc(lbl)}</span>
+                </label>`).join('')}
+            </div>
+          </div>
+
           <div class="pt-2 border-t border-slate-100">
             <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Шпаргалка — топливо / двигатель:</div>
             <div class="flex flex-wrap gap-1.5 mb-2.5">
@@ -1875,13 +2137,54 @@
         const bodyCode = $('ed-body').value || null;
         const bodyMeta = bodyCode ? BODY_CHIP_MAP[bodyCode] : null;
         const nextSpecs = { ...(m.specs || {}) };
-        if ($('ed-market').value) nextSpecs.market = $('ed-market').value;
-        else delete nextSpecs.market;
+
+        const setOrDel = (key, rawVal) => {
+          const s = String(rawVal == null ? '' : rawVal).trim();
+          if (s !== '') nextSpecs[key] = s;
+          else delete nextSpecs[key];
+        };
+
+        setOrDel('market', $('ed-market').value);
+        const dateFromStr = $('ed-date-from').value.trim();
+        const dateToStr = $('ed-date-to').value.trim();
+        setOrDel('date_from', dateFromStr);
+        setOrDel('date_to', dateToStr);
+        setOrDel('model_code', $('ed-model-code').value);
+        setOrDel('cylinders', $('ed-spec-cylinders').value);
+        setOrDel('torque_nm', $('ed-spec-torque_nm').value);
+        setOrDel('fuel_system', $('ed-spec-fuel_system').value);
+
+        EXTRA_SPEC_GROUPS.forEach((grp) => {
+          grp.fields.forEach((f) => {
+            const el = $('ed-spec-' + f.key);
+            if (el) setOrDel(f.key, el.value);
+          });
+        });
+
+        const valRadio = document.querySelector('input[name="ed-validation"]:checked');
+        setOrDel('validation_status', valRadio ? valRadio.value : '');
+
         const kwVal = $('ed-kw').value !== '' ? Number($('ed-kw').value) : null;
         if (kwVal != null && !isNaN(kwVal)) nextSpecs.power_kw = kwVal;
         else delete nextSpecs.power_kw;
+        delete nextSpecs.power_hp;
+        delete nextSpecs.power_bhp;
+
+        const dispVal = $('ed-disp').value !== '' ? Number($('ed-disp').value) : null;
+        if (dispVal != null && !isNaN(dispVal)) nextSpecs.displacement_cc = dispVal;
+        else delete nextSpecs.displacement_cc;
+
+        const numOrNull = (s) => {
+          if (s == null || String(s).trim() === '') return null;
+          const n = parseFloat(String(s).replace(',', '.'));
+          return isNaN(n) ? null : n;
+        };
+
         const patch = {
           name: $('ed-name').value.trim() || m.name,
+          mark_name: $('ed-mark-name').value.trim() || m.mark_name,
+          model_name: $('ed-model-name').value.trim() || m.model_name,
+          gen_name: $('ed-gen-name').value.trim() || null,
           fuel: fuelCode,
           body_type: bodyCode,
           body_name: bodyMeta ? bodyMeta.title : null,
@@ -1889,9 +2192,12 @@
           drive: $('ed-drive').value || null,
           engine_code: $('ed-engine-code').value.trim() || null,
           power_hp: (kwVal != null && !isNaN(kwVal)) ? Math.round(kwVal * 1.35962) : null,
-          displacement_cc: $('ed-disp').value !== '' ? Number($('ed-disp').value) : null,
-          year_from: $('ed-yf').value !== '' ? Number($('ed-yf').value) : null,
-          year_to: $('ed-yt').value !== '' ? Number($('ed-yt').value) : null,
+          displacement_cc: (dispVal != null && !isNaN(dispVal)) ? dispVal : null,
+          year_from: parseYearFromDateStr(dateFromStr),
+          year_to: parseYearFromDateStr(dateToStr),
+          acceleration: numOrNull(nextSpecs.zero_to_100),
+          max_speed: numOrNull(nextSpecs.top_speed),
+          consumption_mixed: numOrNull(nextSpecs.fuel_combined),
           specs: nextSpecs
         };
         const { error } = await sb.from('modifications').update(patch).eq('id', m.id);
