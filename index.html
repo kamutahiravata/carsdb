@@ -1192,18 +1192,23 @@
         </div>`;
       }
 
-      // list-compact (Car.info ultra-dense multi-column list, column-first)
-      return `<div class="bg-white border border-slate-200 rounded-xl p-3 sm:p-4 columns-1 sm:columns-2 lg:columns-3 gap-x-6">
-        ${list.map((m) => `
-          <button type="button" data-open-mark="${esc(m.id)}" class="w-full break-inside-avoid py-1.5 px-2 mb-1 rounded-lg hover:bg-emerald-50/60 flex items-center justify-between gap-2 text-left transition group">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="text-xs">${m.country ? flagOf(m.country) : '·'}</span>
-              <span class="text-sm font-medium text-slate-800 group-hover:text-emerald-700 truncate">${esc(m.name)}</span>
-              ${m.year_from ? `<span class="text-[11px] text-slate-400 tabular shrink-0">${m.year_from}–</span>` : ''}
-            </div>
-            <span class="text-xs font-semibold tabular shrink-0 ${(m.mods_count || 0) > 0 ? 'text-emerald-700' : 'text-slate-400'}">${fmtNum(m.mods_count || 0)}</span>
-          </button>
-        `).join('')}
+      // list-compact (Car.info ultra-dense multi-column list, explicit 3 vertical columns)
+      const perCol = Math.ceil(list.length / 3) || 1;
+      const cols = [list.slice(0, perCol), list.slice(perCol, perCol * 2), list.slice(perCol * 2)];
+      return `<div class="bg-white border border-slate-200 rounded-xl p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-3 gap-x-6 gap-y-1 items-start">
+        ${cols.map((col) => `
+          <div class="flex flex-col gap-1">
+            ${col.map((m) => `
+              <button type="button" data-open-mark="${esc(m.id)}" class="w-full py-1.5 px-2 rounded-lg hover:bg-emerald-50/60 flex items-center justify-between gap-2 text-left transition group">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="text-xs">${m.country ? flagOf(m.country) : '·'}</span>
+                  <span class="text-sm font-medium text-slate-800 group-hover:text-emerald-700 truncate">${esc(m.name)}</span>
+                  ${m.year_from ? `<span class="text-[11px] text-slate-400 tabular shrink-0">${m.year_from}–</span>` : ''}
+                </div>
+                <span class="text-xs font-semibold tabular shrink-0 ${(m.mods_count || 0) > 0 ? 'text-emerald-700' : 'text-slate-400'}">${fmtNum(m.mods_count || 0)}</span>
+              </button>
+            `).join('')}
+          </div>`).join('')}
       </div>`;
     }
 
@@ -1292,19 +1297,24 @@
         }
 
         if (state.hierModelView === 'list-compact') {
+          const perCol = Math.ceil(models.length / 3) || 1;
+          const cols = [models.slice(0, perCol), models.slice(perCol, perCol * 2), models.slice(perCol * 2)];
           return `
-            <div class="bg-white border border-slate-200 rounded-xl p-3 sm:p-4 columns-1 sm:columns-2 lg:columns-3 gap-x-6">
-              ${models.map((mod) => {
-                const yrs = fmtYears(mod.year_from, mod.year_to);
-                return `
-                <button type="button" data-open-model="${esc(mod.id)}" class="w-full break-inside-avoid py-1.5 px-2 mb-1 rounded-lg hover:bg-emerald-50/60 flex items-center justify-between gap-2 text-left transition group">
-                  <div class="flex items-center gap-2 min-w-0">
-                    <span class="text-sm font-medium text-slate-800 group-hover:text-emerald-700 truncate">${esc(mod.name)}</span>
-                    ${yrs ? `<span class="text-[11px] text-slate-400 tabular shrink-0">${esc(yrs)}</span>` : ''}
-                  </div>
-                  <span class="text-xs font-semibold tabular shrink-0 ${(mod.mods_count || 0) > 0 ? 'text-emerald-700' : 'text-slate-400'}">${fmtNum(mod.mods_count || 0)}</span>
-                </button>`;
-              }).join('')}
+            <div class="bg-white border border-slate-200 rounded-xl p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-3 gap-x-6 gap-y-1 items-start">
+              ${cols.map((col) => `
+                <div class="flex flex-col gap-1">
+                  ${col.map((mod) => {
+                    const yrs = fmtYears(mod.year_from, mod.year_to);
+                    return `
+                    <button type="button" data-open-model="${esc(mod.id)}" class="w-full py-1.5 px-2 rounded-lg hover:bg-emerald-50/60 flex items-center justify-between gap-2 text-left transition group">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <span class="text-sm font-medium text-slate-800 group-hover:text-emerald-700 truncate">${esc(mod.name)}</span>
+                        ${yrs ? `<span class="text-[11px] text-slate-400 tabular shrink-0">${esc(yrs)}</span>` : ''}
+                      </div>
+                      <span class="text-xs font-semibold tabular shrink-0 ${(mod.mods_count || 0) > 0 ? 'text-emerald-700' : 'text-slate-400'}">${fmtNum(mod.mods_count || 0)}</span>
+                    </button>`;
+                  }).join('')}
+                </div>`).join('')}
             </div>`;
         }
 
