@@ -1516,11 +1516,13 @@
             <thead>
               <tr class="border-y border-slate-200 bg-slate-50/80 text-[11px] uppercase tracking-wider text-slate-500 font-semibold">
                 ${compact ? '' : '<th class="py-2.5 px-4">Автомобиль</th>'}
+                <th class="py-2.5 px-4">Модификация</th>
                 <th class="py-2.5 px-3">Рынок</th>
                 <th class="py-2.5 px-3">Привод</th>
                 <th class="py-2.5 px-3">Топливо</th>
                 <th class="py-2.5 px-3 text-right">Объём (cc)</th>
                 <th class="py-2.5 px-3">Код двигателя</th>
+                <th class="py-2.5 px-3 whitespace-nowrap">Период</th>
                 <th class="py-2.5 px-3 text-right whitespace-nowrap">Мощность <span class="normal-case font-normal text-slate-400">(kW / hp / PS)</span></th>
                 <th class="py-2.5 px-3">КПП</th>
                 <th class="py-2.5 px-3">Кузов</th>
@@ -1539,11 +1541,13 @@
                       <div class="font-bold text-slate-900">${esc(m.mark_name)} ${esc(m.model_name)}</div>
                       <div class="text-[11px] text-slate-400 tabular">${esc(m.gen_name || '')}${yrs ? ' · ' + esc(yrs) : ''}</div>
                     </td>`}
+                  <td class="py-2.5 px-4 font-semibold text-slate-900 whitespace-nowrap">${esc(m.name)}</td>
                   <td class="py-2.5 px-3">${marketOfMod(m) ? marketBadge(marketOfMod(m)) : '<span class="text-slate-400">—</span>'}</td>
                   <td class="py-2.5 px-3">${drivePill(m.drive)}</td>
                   <td class="py-2.5 px-3">${fuelPill(m.fuel)}</td>
                   <td class="py-2.5 px-3 text-right text-xs sm:text-sm text-slate-700 tabular whitespace-nowrap">${m.displacement_cc ? fmtNum(m.displacement_cc) + ' cc' : '<span class="text-slate-400">—</span>'}</td>
                   <td class="py-2.5 px-3 text-xs font-mono text-slate-700 whitespace-nowrap">${m.engine_code ? esc(m.engine_code) : '<span class="text-slate-400 font-sans">—</span>'}</td>
+                  <td class="py-2.5 px-3 text-xs text-slate-600 tabular whitespace-nowrap">${yrs ? esc(yrs) : '<span class="text-slate-400">—</span>'}</td>
                   <td class="py-2.5 px-3 text-right text-xs sm:text-sm whitespace-nowrap">${fmtPowerTriple(m)}</td>
                   <td class="py-2.5 px-3">${transPill(m.transmission)}</td>
                   <td class="py-2.5 px-3">${bodyPill(m.body_type, m.body_name)}</td>
