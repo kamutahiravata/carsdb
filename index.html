@@ -1767,7 +1767,7 @@
     ];
 
     const KNOWN_SPEC_KEYS = new Set([
-      'source', 'segment', 'market', 'date_from', 'date_to', 'model_code', 'validation_status',
+      'source', 'segment', 'market', 'date_from', 'date_to', 'body_code', 'model_code', 'validation_status',
       'displacement_cc', 'cylinders', 'power_hp', 'power_kw', 'power_bhp', 'torque_nm', 'fuel_system',
       'transmission_detail', 'drivetrain_detail',
       ...EXTRA_SPEC_GROUPS.flatMap((g) => g.fields.map((f) => f.key))
@@ -1856,7 +1856,8 @@
         ['Рынок', marketDisplay],
         ['Дата начала выпуска', valText(modDateFrom(data))],
         ['Дата окончания выпуска', valText(modDateTo(data))],
-        ['Код модели', valText(specs.model_code)],
+        ['Код кузова', specs.body_code ? `<span class="font-mono">${esc(specs.body_code)}</span>` : emptyDash],
+        ['Код модели', specs.model_code ? `<span class="font-mono">${esc(specs.model_code)}</span>` : emptyDash],
         ['Кузов', bodyDisplay]
       ]));
 
@@ -2010,8 +2011,12 @@
                 <input id="ed-date-to" type="text" value="${esc(modDateTo(m))}" placeholder="Например: 2004.05" class="${inpCls} tabular" />
               </div>
               <div>
+                <label class="${lblCls}">Код кузова</label>
+                <input id="ed-body-code" type="text" value="${esc(specs.body_code || '')}" placeholder="Например: 960 / 4B" class="${inpCls} font-mono" />
+              </div>
+              <div>
                 <label class="${lblCls}">Код модели</label>
-                <input id="ed-model-code" type="text" value="${esc(specs.model_code || '')}" placeholder="Например: C5 / 4B" class="${inpCls} font-mono" />
+                <input id="ed-model-code" type="text" value="${esc(specs.model_code || '')}" placeholder="Например: C5 / 960.CXB1A" class="${inpCls} font-mono" />
               </div>
               <div>
                 <label class="${lblCls}">Кузов</label>
@@ -2153,6 +2158,7 @@
         const dateToStr = $('ed-date-to').value.trim();
         setOrDel('date_from', dateFromStr);
         setOrDel('date_to', dateToStr);
+        setOrDel('body_code', $('ed-body-code').value);
         setOrDel('model_code', $('ed-model-code').value);
         setOrDel('cylinders', $('ed-spec-cylinders').value);
         setOrDel('torque_nm', $('ed-spec-torque_nm').value);
