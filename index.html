@@ -2356,7 +2356,8 @@
           <button id="det-cmp" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${inCmp ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-400'}">${inCmp ? '✓ В сравнении' : '⇄ Сравнить'}</button>
           <button id="det-fav" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${inFav ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-700 border-slate-200 hover:border-amber-400'}">${inFav ? '★ В избранном' : '☆ В избранное'}</button>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 flex-wrap justify-end">
+          ${state.user ? `<button id="det-copy" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100">❐ Копировать</button>` : ''}
           ${state.user ? `<button id="det-edit" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100">✎ Редактировать</button>` : ''}
           ${state.user ? `<button id="det-del" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100">Удалить</button>` : ''}
           <button id="det-close-2" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800">Закрыть</button>
@@ -2364,6 +2365,63 @@
       $('det-cmp').onclick = () => { toggleCompare(m.id); renderDetailFooter(); };
       $('det-fav').onclick = () => { toggleFav(m.id); renderDetailFooter(); };
       $('det-close-2').onclick = () => $('detail-modal').classList.add('hidden');
+      const cp = $('det-copy');
+      if (cp) {
+        cp.onclick = async () => {
+          cp.disabled = true;
+          const baseName = String(m.name || '').replace(/\s*\(копия\s*\d*\)$/i, '').trim();
+          const newName = (baseName || m.name || 'Модификация') + ' (копия)';
+          const newId = String(m.id || 'mod').slice(0, 60) + '_copy_' + Date.now();
+          const clonedSpecs = { ...(m.specs || {}), validation_status: 'review' };
+          const copyRow = {
+            id: newId,
+            configuration_id: m.configuration_id || null,
+            generation_id: m.generation_id || null,
+            model_id: m.model_id || null,
+            mark_id: m.mark_id,
+            mark_name: m.mark_name,
+            model_name: m.model_name,
+            gen_name: m.gen_name || null,
+            name: newName,
+            body_type: m.body_type || null,
+            body_name: m.body_name || null,
+            year_from: m.year_from != null ? m.year_from : null,
+            year_to: m.year_to != null ? m.year_to : null,
+            fuel: m.fuel || null,
+            transmission: m.transmission || null,
+            drive: m.drive || null,
+            feeding: m.feeding || null,
+            auto_class: m.auto_class || null,
+            engine_code: m.engine_code || null,
+            power_hp: m.power_hp != null ? m.power_hp : null,
+            displacement_cc: m.displacement_cc != null ? m.displacement_cc : null,
+            acceleration: m.acceleration != null ? m.acceleration : null,
+            max_speed: m.max_speed != null ? m.max_speed : null,
+            consumption_mixed: m.consumption_mixed || null,
+            search_text: `${m.mark_name || ''} ${m.model_name || ''} ${m.gen_name || ''} ${newName} ${m.engine_code || ''}`.toLowerCase().trim(),
+            specs: clonedSpecs,
+            options_codes: Array.isArray(m.options_codes) ? [...m.options_codes] : []
+          };
+          const { error } = await sb.from('modifications').insert(copyRow);
+          if (error) {
+            cp.disabled = false;
+            showToast('Ошибка копирования: ' + error.message);
+            return;
+          }
+          if (state.hierModel && state.hierModel.id === m.model_id) {
+            state.hierModel.mods_count = (state.hierModel.mods_count || 0) + 1;
+            await sb.from('models').update({ mods_count: state.hierModel.mods_count }).eq('id', state.hierModel.id);
+          }
+          if (state.hierMark && state.hierMark.id === m.mark_id) {
+            state.hierMark.mods_count = (state.hierMark.mods_count || 0) + 1;
+            await sb.from('marks').update({ mods_count: state.hierMark.mods_count }).eq('id', state.hierMark.id);
+          }
+          $('detail-modal').classList.add('hidden');
+          showToast('Копия модификации добавлена');
+          if (state.nav === 'catalog') fetchCatalogPage();
+          else if (state.hierModel) openModel(state.hierModel.id);
+        };
+      }
       const ed = $('det-edit');
       if (ed) ed.onclick = openDetailEditForm;
       const del = $('det-del');
