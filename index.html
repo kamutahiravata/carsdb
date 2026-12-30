@@ -1539,6 +1539,14 @@
       renderBrandDetail();
     }
 
+    function fmtModelGenTitle(modelName, genName) {
+      const m = String(modelName || '').trim();
+      const g = String(genName || '').trim();
+      if (!g) return m || 'Без поколения';
+      if (m && g.toLowerCase().startsWith(m.toLowerCase())) return g;
+      return m ? `${m} ${g}` : g;
+    }
+
     async function openModel(modelId) {
       const mod = state.hierModels.find((x) => x.id === modelId);
       if (!mod) return;
@@ -1551,16 +1559,29 @@
       renderBrandsArea();
       $('model-detail-view').innerHTML = '<div class="bg-white border border-slate-200 rounded-xl p-8 text-center text-sm text-slate-500">Загрузка поколений и модификаций...</div>';
 
-      const [gRes, mRes] = await Promise.all([
-        sb.from('generations').select('*').eq('model_id', mod.id).order('year_from', { ascending: false }),
-        sb.from('modifications').select(LIST_COLS).eq('model_id', mod.id).order('year_from', { ascending: false }).order('power_hp', { ascending: false }).limit(1000)
-      ]);
-      state.hierGens = gRes.data || [];
+      const mRes = await sb.from('modifications').select(LIST_COLS).eq('model_id', mod.id).order('year_from', { ascending: false }).order('power_hp', { ascending: false }).limit(1000);
       const mods = mRes.data || [];
+
+      const groupMap = new Map();
       mods.forEach((x) => {
-        const gid = x.generation_id || 'OTHER';
-        (state.hierModsByGen[gid] = state.hierModsByGen[gid] || []).push(x);
+        const title = fmtModelGenTitle(x.model_name || mod.name, x.gen_name);
+        const key = title.toLowerCase();
+        if (!groupMap.has(key)) {
+          groupMap.set(key, { id: key, title, maxYear: x.year_from || 0, mods: [] });
+        }
+        const grp = groupMap.get(key);
+        grp.mods.push(x);
+        if ((x.year_from || 0) > grp.maxYear) grp.maxYear = x.year_from || 0;
       });
+
+      const groups = [...groupMap.values()].sort((a, b) => {
+        if (b.maxYear !== a.maxYear) return b.maxYear - a.maxYear;
+        return a.title.localeCompare(b.title, 'ru', { numeric: true });
+      });
+
+      state.hierGens = groups.map((g) => ({ id: g.id, name: g.title }));
+      state.hierModsByGen = {};
+      groups.forEach((g) => { state.hierModsByGen[g.id] = g.mods; });
       if (state.hierGens.length) state.expandedGenId = state.hierGens[0].id;
       renderModelDetail();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1571,7 +1592,13 @@
       const md = state.hierModel;
       if (!mk || !md) return;
 
-      const yrs = fmtYears(md.year_from, md.year_to);
+      const allMods = Object.values(state.hierModsByGen).flat();
+      let minY = null, maxY = null;
+      allMods.forEach((x) => {
+        if (x.year_from != null && (minY === null || x.year_from < minY)) minY = x.year_from;
+        if (x.year_to != null && (maxY === null || x.year_to > maxY)) maxY = x.year_to;
+      });
+      const yrs = fmtYears(minY != null ? minY : md.year_from, maxY != null ? maxY : md.year_to);
       $('model-detail-view').innerHTML = `
         <div class="bg-white border border-slate-200 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
           <div class="flex items-center gap-4">
@@ -1593,13 +1620,11 @@
             ${state.hierGens.map((g) => {
               const gMods = state.hierModsByGen[g.id] || [];
               const isOpen = state.expandedGenId === g.id || state.hierGens.length <= 2;
-              const gy = fmtYears(g.year_from, g.year_to);
               return `
               <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
                 <button type="button" data-toggle-gen="${esc(g.id)}" class="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 bg-slate-50/70 hover:bg-slate-100/70 text-left transition">
                   <div class="flex items-center gap-3 flex-wrap">
                     <span class="font-bold text-sm sm:text-base text-slate-900">${esc(g.name)}</span>
-                    ${gy ? `<span class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-xs font-semibold text-slate-600 tabular">${esc(gy)}</span>` : ''}
                   </div>
                   <div class="flex items-center gap-3 shrink-0">
                     <span class="text-xs font-semibold text-emerald-700 tabular">${gMods.length} модиф.</span>
