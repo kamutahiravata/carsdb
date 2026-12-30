@@ -516,7 +516,7 @@
           </div>
           <div>
             <label class="block text-xs font-medium text-slate-700 mb-1">Мощность, кВт (kW)</label>
-            <input id="add-kw" type="number" step="0.1" placeholder="147" class="w-full h-9 text-sm border border-slate-200 rounded-lg px-2.5" />
+            <input id="add-kw" type="number" step="any" placeholder="147" class="w-full h-9 text-sm border border-slate-200 rounded-lg px-2.5" />
           </div>
           <div>
             <label class="block text-xs font-medium text-slate-700 mb-1">Объём, cc</label>
@@ -592,14 +592,14 @@
     const powerFromMod = (m) => {
       const rawKw = m?.specs?.power_kw;
       const rawPs = m?.power_hp;
-      let kw = (rawKw != null && rawKw !== '' && !isNaN(Number(rawKw))) ? Number(rawKw) : null;
+      let kw = (rawKw != null && rawKw !== '' && !isNaN(Number(String(rawKw).replace(',', '.')))) ? Number(String(rawKw).replace(',', '.')) : null;
       let ps = (rawPs != null && rawPs !== '' && !isNaN(Number(rawPs))) ? Number(rawPs) : null;
-      if (kw == null && ps != null) kw = Math.round(ps / 1.35962);
+      if (kw == null && ps != null) kw = Math.round((ps / 1.35962) * 10) / 10;
       if (kw == null) return null;
       const kwR = Math.round(kw);
       const hpR = Math.round(kw * 1.34102);
       const psR = ps != null && rawKw == null ? Math.round(ps) : Math.round(kw * 1.35962);
-      return { kw: kwR, hp: hpR, ps: psR };
+      return { rawKw: kw, kw: kwR, hp: hpR, ps: psR };
     };
     const fmtPowerTriple = (m) => {
       const p = powerFromMod(m);
@@ -1651,7 +1651,7 @@
         if (col === 'disp') return m.displacement_cc != null ? Number(m.displacement_cc) : null;
         if (col === 'engine_code') return m.engine_code || '';
         if (col === 'period') return m.year_from != null ? Number(m.year_from) : null;
-        if (col === 'power') { const p = powerFromMod(m); return p ? p.kw : null; }
+        if (col === 'power') { const p = powerFromMod(m); return p ? p.rawKw : null; }
         if (col === 'trans') return transToCode(m.transmission) || m.transmission || '';
         if (col === 'body') return bodyToCode(m.body_type, m.body_name) || m.body_name || '';
         return m.name || '';
@@ -2170,7 +2170,7 @@
               </div>
               <div>
                 <label class="${lblCls}">Мощность (kW)</label>
-                <input id="ed-kw" type="number" step="0.1" value="${pwr ? esc(pwr.kw) : ''}" placeholder="Например: 96" class="${inpCls} tabular" />
+                <input id="ed-kw" type="number" step="any" value="${pwr ? esc(pwr.rawKw) : ''}" placeholder="Например: 176.5" class="${inpCls} tabular" />
                 <div id="ed-kw-preview" class="text-[11px] text-emerald-700 font-medium mt-1 tabular">${pwr ? `→ ${pwr.kw} kW / ${pwr.hp} hp / ${pwr.ps} PS` : ''}</div>
               </div>
               <div>
@@ -2301,7 +2301,8 @@
         const valRadio = document.querySelector('input[name="ed-validation"]:checked');
         setOrDel('validation_status', valRadio ? valRadio.value : 'review');
 
-        const kwVal = $('ed-kw').value !== '' ? Number($('ed-kw').value) : null;
+        const kwRawStr = String($('ed-kw').value || '').trim().replace(',', '.');
+        const kwVal = kwRawStr !== '' ? Number(kwRawStr) : null;
         if (kwVal != null && !isNaN(kwVal)) nextSpecs.power_kw = kwVal;
         else delete nextSpecs.power_kw;
         delete nextSpecs.power_hp;
