@@ -354,6 +354,37 @@
   </div>
 
   <!-- Auth Modal -->
+  <!-- ==================== EDIT MODEL MODAL ==================== -->
+  <div id="edit-model-modal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-[1px] flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="font-bold text-base text-slate-900">Редактировать раздел</h3>
+        <button id="btn-close-edit-model" type="button" class="text-slate-400 hover:text-slate-700 text-lg leading-none p-1">✕</button>
+      </div>
+      <form id="edit-model-form" class="p-5 space-y-3.5">
+        <input id="em-id" type="hidden" />
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Название модели / раздела</label>
+          <input id="em-name" type="text" required class="w-full h-9 px-3 text-sm border border-slate-200 rounded-lg outline-none focus:border-emerald-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Год от</label>
+            <input id="em-yf" type="number" placeholder="Напр. 2015" class="w-full h-9 px-3 text-sm border border-slate-200 rounded-lg outline-none focus:border-emerald-500 tabular" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Год до</label>
+            <input id="em-yt" type="number" placeholder="Напр. 2023" class="w-full h-9 px-3 text-sm border border-slate-200 rounded-lg outline-none focus:border-emerald-500 tabular" />
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button id="btn-cancel-edit-model" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50">Отмена</button>
+          <button type="submit" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="auth-modal" class="hidden fixed inset-0 z-50 bg-slate-900/55 flex items-center justify-center p-3">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
@@ -1285,8 +1316,14 @@
                 const info = state.hierModelMeta[mod.id] || { fuels: new Set(), bodies: new Set() };
                 const fuelHtml = renderFuelBadges(info.fuels);
                 const bodyHtml = renderBodyBadges(info.bodies);
+                const actVis = state.hierModelEditMode ? 'opacity-100' : 'opacity-0 group-hover:opacity-100';
+                const actBtns = state.user ? `
+                  <span class="inline-flex items-center gap-1 ml-1.5 shrink-0 transition ${actVis}">
+                    <button type="button" data-edit-model="${esc(mod.id)}" title="Переименовать раздел" class="w-6 h-6 rounded-md border border-slate-200 bg-white hover:border-emerald-400 hover:text-emerald-700 text-slate-500 text-xs flex items-center justify-center">✎</button>
+                    <button type="button" data-del-model="${esc(mod.id)}" title="Удалить раздел" class="w-6 h-6 rounded-md border border-slate-200 bg-white hover:border-rose-400 hover:text-rose-600 text-slate-400 text-xs flex items-center justify-center">✕</button>
+                  </span>` : '';
                 return `
-                <button type="button" data-open-model="${esc(mod.id)}" class="w-full px-4 py-2.5 hover:bg-emerald-50/40 transition text-left grid grid-cols-1 sm:grid-cols-12 gap-1.5 sm:gap-3 items-center group">
+                <div role="button" tabindex="0" data-open-model="${esc(mod.id)}" class="w-full px-4 py-2.5 hover:bg-emerald-50/40 transition text-left grid grid-cols-1 sm:grid-cols-12 gap-1.5 sm:gap-3 items-center group cursor-pointer">
                   <div class="sm:col-span-3 flex items-center gap-2 min-w-0">
                     <span class="font-bold text-sm text-slate-900 group-hover:text-emerald-700 truncate">${esc(mod.name)}</span>
                     ${mod.auto_class ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-bold shrink-0">${esc(mod.auto_class)}</span>` : ''}
@@ -1294,8 +1331,8 @@
                   <div class="sm:col-span-2 text-xs sm:text-sm text-slate-600 tabular whitespace-nowrap">${yrs ? esc(yrs) : '<span class="text-slate-300">—</span>'}</div>
                   <div class="sm:col-span-3 flex flex-wrap items-center gap-1">${fuelHtml || '<span class="text-xs text-slate-300">—</span>'}</div>
                   <div class="sm:col-span-3 flex flex-wrap items-center gap-1">${bodyHtml || '<span class="text-xs text-slate-300">—</span>'}</div>
-                  <div class="sm:col-span-1 sm:text-right text-xs sm:text-sm font-bold tabular ${(mod.mods_count || 0) > 0 ? 'text-emerald-700' : 'text-slate-400'}">${fmtNum(mod.mods_count || 0)}</div>
-                </button>`;
+                  <div class="sm:col-span-1 flex items-center sm:justify-end gap-1 text-xs sm:text-sm font-bold tabular ${(mod.mods_count || 0) > 0 ? 'text-emerald-700' : 'text-slate-400'}"><span>${fmtNum(mod.mods_count || 0)}</span>${actBtns}</div>
+                </div>`;
               }).join('')}
             </div>`;
         }
@@ -1309,14 +1346,23 @@
                 <div class="flex flex-col gap-1">
                   ${col.map((mod) => {
                     const yrs = fmtYears(mod.year_from, mod.year_to);
+                    const actVis = state.hierModelEditMode ? 'opacity-100' : 'opacity-0 group-hover:opacity-100';
+                    const actBtns = state.user ? `
+                      <span class="inline-flex items-center gap-1 shrink-0 transition ${actVis}">
+                        <button type="button" data-edit-model="${esc(mod.id)}" title="Переименовать раздел" class="w-6 h-6 rounded-md border border-slate-200 bg-white hover:border-emerald-400 hover:text-emerald-700 text-slate-500 text-xs flex items-center justify-center">✎</button>
+                        <button type="button" data-del-model="${esc(mod.id)}" title="Удалить раздел" class="w-6 h-6 rounded-md border border-slate-200 bg-white hover:border-rose-400 hover:text-rose-600 text-slate-400 text-xs flex items-center justify-center">✕</button>
+                      </span>` : '';
                     return `
-                    <button type="button" data-open-model="${esc(mod.id)}" class="w-full py-1.5 px-2 rounded-lg hover:bg-emerald-50/60 flex items-center justify-between gap-2 text-left transition group">
+                    <div role="button" tabindex="0" data-open-model="${esc(mod.id)}" class="w-full py-1.5 px-2 rounded-lg hover:bg-emerald-50/60 flex items-center justify-between gap-2 text-left transition group cursor-pointer">
                       <div class="flex items-center gap-2 min-w-0">
                         <span class="text-sm font-medium text-slate-800 group-hover:text-emerald-700 truncate">${esc(mod.name)}</span>
                         ${yrs ? `<span class="text-[11px] text-slate-400 tabular shrink-0">${esc(yrs)}</span>` : ''}
                       </div>
-                      <span class="text-xs font-semibold tabular shrink-0 ${(mod.mods_count || 0) > 0 ? 'text-emerald-700' : 'text-slate-400'}">${fmtNum(mod.mods_count || 0)}</span>
-                    </button>`;
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        ${actBtns}
+                        <span class="text-xs font-semibold tabular min-w-[20px] text-right ${(mod.mods_count || 0) > 0 ? 'text-emerald-700' : 'text-slate-400'}">${fmtNum(mod.mods_count || 0)}</span>
+                      </div>
+                    </div>`;
                   }).join('')}
                 </div>`).join('')}
             </div>`;
@@ -1329,8 +1375,14 @@
               const yrs = fmtYears(mod.year_from, mod.year_to);
               const info = state.hierModelMeta[mod.id] || { fuels: new Set(), bodies: new Set() };
               const fuelHtml = renderFuelBadges(info.fuels);
+              const actVis = state.hierModelEditMode ? 'opacity-100' : 'opacity-0 group-hover:opacity-100';
+              const actBtns = state.user ? `
+                <div class="flex items-center gap-1 mt-1 transition ${actVis}">
+                  <button type="button" data-edit-model="${esc(mod.id)}" title="Переименовать раздел" class="px-2 py-0.5 rounded-md border border-slate-200 bg-white hover:border-emerald-400 hover:text-emerald-700 text-slate-500 text-[11px] font-medium">✎</button>
+                  <button type="button" data-del-model="${esc(mod.id)}" title="Удалить раздел" class="px-2 py-0.5 rounded-md border border-slate-200 bg-white hover:border-rose-400 hover:text-rose-600 text-slate-400 text-[11px] font-medium">✕</button>
+                </div>` : '';
               return `
-              <button type="button" data-open-model="${esc(mod.id)}" class="ci-card rounded-xl p-4 text-left flex flex-col gap-2 group">
+              <div role="button" tabindex="0" data-open-model="${esc(mod.id)}" class="ci-card rounded-xl p-4 text-left flex flex-col gap-2 group cursor-pointer">
                 <div class="flex items-start justify-between gap-3 w-full">
                   <div class="min-w-0">
                     <div class="flex items-center gap-2">
@@ -1339,13 +1391,14 @@
                     </div>
                     <div class="text-xs text-slate-500 mt-0.5 tabular">${yrs ? esc(yrs) : ''}${mod.gens_count ? (yrs ? ' · ' : '') + mod.gens_count + ' пок.' : ''}</div>
                   </div>
-                  <div class="text-right shrink-0 tabular">
+                  <div class="text-right shrink-0 tabular flex flex-col items-end">
                     <div class="text-sm font-bold ${(mod.mods_count || 0) > 0 ? 'text-emerald-700' : 'text-slate-400'}">${fmtNum(mod.mods_count || 0)}</div>
                     <div class="text-[10px] text-slate-400">модиф.</div>
+                    ${actBtns}
                   </div>
                 </div>
                 ${fuelHtml ? `<div class="flex flex-wrap items-center gap-1 pt-1 border-t border-slate-100">${fuelHtml}</div>` : ''}
-              </button>`;
+              </div>`;
             }).join('')}
           </div>`;
       };
@@ -1394,7 +1447,11 @@
             <input id="hier-model-search" type="search" value="${esc(state.hierModelSearch)}" placeholder="Поиск модели ${esc(m.name)}..." class="w-full h-9 pl-9 pr-3 text-xs sm:text-sm bg-white border border-slate-200 focus:border-emerald-500 rounded-lg outline-none transition" />
           </div>
 
-          <div class="flex items-center gap-1 ml-auto" role="group" aria-label="Режим отображения моделей">
+          ${state.user ? `
+            <button id="btn-toggle-model-edit" type="button" class="h-9 px-3 rounded-lg text-xs font-semibold border transition ${state.hierModelEditMode ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'}">${state.hierModelEditMode ? '✓ Готово' : '✎ Редактировать'}</button>
+          ` : ''}
+
+          <div class="flex items-center gap-1 ${state.user ? '' : 'ml-auto'}" role="group" aria-label="Режим отображения моделей">
             <button type="button" data-model-view="cards" title="Карточки" class="view-btn ${state.hierModelView === 'cards' ? 'active' : ''} h-9 px-2.5 rounded-lg flex items-center gap-1.5 text-xs font-medium">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
               <span class="hidden lg:inline">Карточки</span>
@@ -1429,12 +1486,57 @@
           renderBrandDetail();
         };
       }
+      const editTog = $('btn-toggle-model-edit');
+      if (editTog) {
+        editTog.onclick = () => {
+          state.hierModelEditMode = !state.hierModelEditMode;
+          renderBrandDetail();
+        };
+      }
       document.querySelectorAll('[data-model-view]').forEach((b) => {
         b.onclick = () => {
           state.hierModelView = b.dataset.modelView;
           renderBrandDetail();
         };
       });
+    }
+
+    function openEditModelModal(modelId) {
+      const mod = state.hierModels.find((x) => x.id === modelId);
+      if (!mod) return;
+      $('em-id').value = mod.id;
+      $('em-name').value = mod.name || '';
+      $('em-yf').value = mod.year_from != null ? mod.year_from : '';
+      $('em-yt').value = mod.year_to != null ? mod.year_to : '';
+      $('edit-model-modal').classList.remove('hidden');
+      setTimeout(() => { $('em-name').focus(); $('em-name').select(); }, 30);
+    }
+
+    async function deleteModelSection(modelId) {
+      const mod = state.hierModels.find((x) => x.id === modelId);
+      if (!mod) return;
+      const mc = mod.mods_count || 0;
+      const msg = mc > 0
+        ? `Удалить раздел «${mod.name}» вместе с ${mc} модификациями?`
+        : `Удалить раздел «${mod.name}»?`;
+      if (!confirm(msg)) return;
+
+      const { error: errMods } = await sb.from('modifications').delete().eq('model_id', modelId);
+      if (errMods) { showToast('Ошибка удаления модификаций: ' + errMods.message); return; }
+
+      const { error: errMod } = await sb.from('models').delete().eq('id', modelId);
+      if (errMod) { showToast('Ошибка удаления раздела: ' + errMod.message); return; }
+
+      state.hierModels = state.hierModels.filter((x) => x.id !== modelId);
+      if (state.hierMark) {
+        const newModelsCount = state.hierModels.length;
+        const newModsCount = state.hierModels.reduce((s, x) => s + (x.mods_count || 0), 0);
+        state.hierMark.models_count = newModelsCount;
+        state.hierMark.mods_count = newModsCount;
+        await sb.from('marks').update({ models_count: newModelsCount, mods_count: newModsCount }).eq('id', state.hierMark.id);
+      }
+      showToast(`Раздел «${mod.name}» удалён`);
+      renderBrandDetail();
     }
 
     async function openModel(modelId) {
@@ -2478,6 +2580,12 @@
         const mk = e.target.closest('[data-open-mark]');
         if (mk) { openMark(mk.dataset.openMark); return; }
 
+        const edMd = e.target.closest('[data-edit-model]');
+        if (edMd) { openEditModelModal(edMd.dataset.editModel); return; }
+
+        const delMd = e.target.closest('[data-del-model]');
+        if (delMd) { deleteModelSection(delMd.dataset.delModel); return; }
+
         const md = e.target.closest('[data-open-model]');
         if (md) { openModel(md.dataset.openModel); return; }
 
@@ -2654,7 +2762,26 @@
       $('btn-scroll-top').onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
 
       // Close modals on backdrop click
-      ['detail-modal', 'auth-modal', 'import-modal', 'add-modal'].forEach((id) => {
+      $('btn-close-edit-model').onclick = () => $('edit-model-modal').classList.add('hidden');
+      $('btn-cancel-edit-model').onclick = () => $('edit-model-modal').classList.add('hidden');
+      $('edit-model-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const id = $('em-id').value;
+        const newName = $('em-name').value.trim();
+        if (!newName) return;
+        const yf = $('em-yf').value !== '' ? Number($('em-yf').value) : null;
+        const yt = $('em-yt').value !== '' ? Number($('em-yt').value) : null;
+        const { error } = await sb.from('models').update({ name: newName, year_from: yf, year_to: yt }).eq('id', id);
+        if (error) { showToast('Ошибка сохранения: ' + error.message); return; }
+        await sb.from('modifications').update({ model_name: newName }).eq('model_id', id);
+        const mod = state.hierModels.find((x) => x.id === id);
+        if (mod) { mod.name = newName; mod.year_from = yf; mod.year_to = yt; }
+        $('edit-model-modal').classList.add('hidden');
+        showToast('Раздел обновлён');
+        renderBrandDetail();
+      };
+
+      ['detail-modal', 'edit-model-modal', 'auth-modal', 'import-modal', 'add-modal'].forEach((id) => {
         $(id).addEventListener('click', (e) => { if (e.target === $(id)) $(id).classList.add('hidden'); });
       });
     }
